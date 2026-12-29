@@ -26,7 +26,7 @@ you quote them.
 
 ### The kit
 
-The runs used the kit at commit `d102421`: the `android-test` MCP server with its five tools, and
+The runs used the kit at commit `20b7a75`: the `android-test` MCP server with its five tools, and
 the `android-unit-test` skill.
 
 ### The repositories
