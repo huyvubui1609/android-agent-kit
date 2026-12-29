@@ -12,6 +12,7 @@ describe('detectModuleKind', () => {
     ['plugins { alias(libs.plugins.android.application) }'],
     ['plugins { alias(libs.plugins.myapp.android.library) }'],
     ['plugins { alias(libs.plugins.myapp.android.feature) }'],
+    ['plugins { alias(libs.plugins.nowinandroid.android.library) }'],
     ['plugins { id("my.convention") }\n\nandroid {\n    namespace = "com.example"\n}'],
   ])('classifies %j as android', (buildSource) => {
     expect(detectModuleKind(buildSource, false)).toBe('android');
@@ -23,6 +24,8 @@ describe('detectModuleKind', () => {
     ['plugins { `java-library` }'],
     ["plugins { id 'java-library' }"],
     ['plugins { alias(libs.plugins.myapp.jvm.library) }'],
+    // The name of the catalog contains "android", but the plugin is the JVM one.
+    ['plugins { alias(libs.plugins.nowinandroid.jvm.library) }'],
   ])('classifies %j as jvm', (buildSource) => {
     expect(detectModuleKind(buildSource, false)).toBe('jvm');
   });

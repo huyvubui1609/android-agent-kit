@@ -38,7 +38,7 @@ const BUILD_FILES = ['build.gradle.kts', 'build.gradle'];
 
 const ANDROID_PATTERNS = [
   /com\.android\.(?:application|library|dynamic-feature|test|kotlin\.multiplatform\.library)/,
-  /libs\.plugins\.[\w.]*android[\w.]*\.(?:application|library|feature|test)\b/i,
+  /libs\.plugins\.(?:\w+\.)*android\.(?:application|library|feature|test)\b/i,
   /^\s*android\s*\{/m,
 ];
 const JVM_PATTERNS = [

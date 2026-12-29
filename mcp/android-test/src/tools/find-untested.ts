@@ -1,4 +1,4 @@
-import { readdir, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { percentOf, type ClassCoverage, type Counter } from '../gradle/coverage-report.js';
 import {
@@ -14,12 +14,15 @@ export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 100;
 const MAX_UNTESTED_METHODS = 10;
 
-export type ClassPriority = 'viewmodel' | 'usecase' | 'other';
+export type ClassPriority = 'viewmodel' | 'usecase' | 'other' | 'ui';
 
 export interface UntestedClass {
   /** Fully qualified name of the top-level class. Nested classes and lambdas are counted in it. */
   className: string;
-  /** `viewmodel` and `usecase` classes are listed first. */
+  /**
+   * `viewmodel` and `usecase` classes are listed first. `ui` classes are listed last: they are
+   * activities, fragments, and Compose files, which local unit tests rarely reach.
+   */
   priority: ClassPriority;
   /** Source file relative to the project root, or null when it was not found. */
   sourceFile: string | null;
@@ -51,7 +54,7 @@ export interface FindUntestedResult {
   outputTail: string;
 }
 
-const PRIORITY_ORDER: Record<ClassPriority, number> = { viewmodel: 0, usecase: 1, other: 2 };
+const PRIORITY_ORDER: Record<ClassPriority, number> = { viewmodel: 0, usecase: 1, other: 2, ui: 3 };
 
 /** Simple names of classes that tools generate. Nobody writes tests for them. */
 const GENERATED_NAME =
@@ -81,12 +84,22 @@ export function isGenerated(className: string): boolean {
   );
 }
 
-export function priorityOf(className: string): ClassPriority {
+/**
+ * Ranks a class by its name and, for a Kotlin file class such as `HomeScreenKt`,
+ * by its source: a file of `@Composable` functions is user interface.
+ *
+ * @param source text of the source file, or null when it is unknown
+ */
+export function priorityOf(className: string, source: string | null = null): ClassPriority {
   const name = simpleName(className);
   if (name.endsWith('ViewModel')) {
     return 'viewmodel';
   }
-  return /(?:UseCase|Interactor)$/.test(name) ? 'usecase' : 'other';
+  if (/(?:UseCase|Interactor)$/.test(name)) {
+    return 'usecase';
+  }
+  const isComposeFile = name.endsWith('Kt') && source !== null && source.includes('@Composable');
+  return isComposeFile || /(?:Activity|Fragment)$/.test(name) ? 'ui' : 'other';
 }
 
 /**
@@ -163,8 +176,8 @@ async function findSourceFile(
 
 /**
  * Lists the classes of one module that have lines without coverage. View
- * models come first, then use cases, then other classes. Within a group, the
- * class with the most missed lines comes first.
+ * models come first, then use cases, then other classes, then user-interface
+ * classes. Within a group, the class with the most missed lines comes first.
  *
  * @throws UserError when the input is invalid or the module does not exist
  */
@@ -181,37 +194,40 @@ export async function findUntested(
   const all = aggregateByTopLevelClass(report.classes).filter(
     (aggregate) => !isGenerated(aggregate.className),
   );
-  const withMissedLines = all
-    .filter((aggregate) => aggregate.lines.missed > 0)
-    .sort(
-      (left, right) =>
-        PRIORITY_ORDER[priorityOf(left.className)] - PRIORITY_ORDER[priorityOf(right.className)] ||
-        right.lines.missed - left.lines.missed ||
-        left.className.localeCompare(right.className),
+  const withMissedLines: UntestedClass[] = [];
+  for (const aggregate of all.filter((candidate) => candidate.lines.missed > 0)) {
+    const sourceFile = await findSourceFile(
+      context.projectDir,
+      moduleDir,
+      aggregate.className,
+      aggregate.sourceFileName,
     );
-
-  const classes: UntestedClass[] = [];
-  for (const aggregate of withMissedLines.slice(0, input.limit ?? DEFAULT_LIMIT)) {
-    classes.push({
+    // Only a Kotlin file class needs its source read, to tell a Compose file from other code.
+    const source =
+      sourceFile !== null && aggregate.className.endsWith('Kt')
+        ? await readFile(path.join(context.projectDir, sourceFile), 'utf8').catch(() => null)
+        : null;
+    withMissedLines.push({
       className: aggregate.className,
-      priority: priorityOf(aggregate.className),
-      sourceFile: await findSourceFile(
-        context.projectDir,
-        moduleDir,
-        aggregate.className,
-        aggregate.sourceFileName,
-      ),
+      priority: priorityOf(aggregate.className, source),
+      sourceFile,
       lines: { ...aggregate.lines, percent: percentOf(aggregate.lines) },
       branches: { ...aggregate.branches, percent: percentOf(aggregate.branches) },
       untestedMethods: [...aggregate.untestedMethods].sort().slice(0, MAX_UNTESTED_METHODS),
     });
   }
+  withMissedLines.sort(
+    (left, right) =>
+      PRIORITY_ORDER[left.priority] - PRIORITY_ORDER[right.priority] ||
+      right.lines.missed - left.lines.missed ||
+      left.className.localeCompare(right.className),
+  );
 
   return {
     ...shared,
     coverage: summarize(report.lines, report.branches),
     totalClasses: all.length,
     classesWithMissedLines: withMissedLines.length,
-    classes,
+    classes: withMissedLines.slice(0, input.limit ?? DEFAULT_LIMIT),
   };
 }

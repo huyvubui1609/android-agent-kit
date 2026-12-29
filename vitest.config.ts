@@ -1,8 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
-// Covers the repository scripts only. Each workspace package runs its own tests.
+// Covers the repository scripts and the evaluation harness. Each workspace package runs its own tests.
 export default defineConfig({
   test: {
-    include: ['scripts/**/*.test.ts'],
+    include: ['scripts/**/*.test.ts', 'evals/*.test.ts'],
   },
 });

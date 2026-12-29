@@ -7,6 +7,8 @@
 // The module is named by the project property androidTestMcp.koverModule,
 // for example -PandroidTestMcp.koverModule=:app.
 
+import org.gradle.util.GradleVersion
+
 initscript {
     repositories {
         gradlePluginPortal()
@@ -17,10 +19,18 @@ initscript {
     }
 }
 
-def koverModule = gradle.startParameter.projectProperties["androidTestMcp.koverModule"]
-
-allprojects { project ->
+// The action reads the property from the project it is given, and uses nothing
+// else from this script, so that Gradle can run it for each project in isolation.
+def applyKover = { project ->
+    def koverModule = project.providers.gradleProperty("androidTestMcp.koverModule").orNull
     if (project.path == koverModule) {
         project.pluginManager.apply(kotlinx.kover.gradle.plugin.KoverGradlePlugin)
     }
+}
+
+if (GradleVersion.current() >= GradleVersion.version("8.8")) {
+    // Works in builds that enable Isolated Projects, where allprojects is not allowed.
+    gradle.lifecycle.beforeProject(applyKover)
+} else {
+    allprojects(applyKover)
 }

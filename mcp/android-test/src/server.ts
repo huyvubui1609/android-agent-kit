@@ -168,7 +168,9 @@ const findUntestedOutput = {
   classes: z.array(
     z.object({
       className: z.string(),
-      priority: z.enum(['viewmodel', 'usecase', 'other']),
+      priority: z
+        .enum(['viewmodel', 'usecase', 'other', 'ui'])
+        .describe('ui marks activities, fragments, and Compose files. They are listed last.'),
       sourceFile: z.string().nullable().describe('Relative to the project root.'),
       lines: counterSchema,
       branches: counterSchema,
@@ -304,7 +306,7 @@ export function createServer(options: ServerOptions): McpServer {
     {
       title: 'Find untested classes',
       description:
-        'Runs the unit tests of one module with Kover and lists the classes that have lines without coverage. View models come first, then use cases, then other classes; within a group, the class with the most missed lines comes first. Each entry has the source file and the methods that no test reaches. If the module does not apply Kover, the server applies it for this build only, without changing a file.',
+        'Runs the unit tests of one module with Kover and lists the classes that have lines without coverage. View models come first, then use cases, then other classes, and user-interface classes last; within a group, the class with the most missed lines comes first. Each entry has the source file and the methods that no test reaches. If the module does not apply Kover, the server applies it for this build only, without changing a file.',
       inputSchema: {
         module: moduleInput,
         variant: variantInput,

@@ -5,5 +5,8 @@ coverage/
 *.log
 .DS_Store
 
+# Repositories cloned for evaluation runs, and the logs of those runs.
+evals/.ws/
+
 # Local planning notes, not part of the published repository.
 BRIEF.md

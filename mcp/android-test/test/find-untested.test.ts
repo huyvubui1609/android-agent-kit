@@ -42,6 +42,20 @@ describe('priorityOf', () => {
     expect(priorityOf('com.example.UserRepository')).toBe('other');
     expect(priorityOf('com.example.viewmodel.Helper')).toBe('other');
   });
+
+  it('recognizes activities and fragments by the class name', () => {
+    expect(priorityOf('com.example.MainActivity')).toBe('ui');
+    expect(priorityOf('com.example.SettingsFragment')).toBe('ui');
+  });
+
+  it('recognizes a Kotlin file of composable functions by its source', () => {
+    const composeSource = '@Composable\nfun HomeScreen() {}';
+
+    expect(priorityOf('com.example.HomeScreenKt', composeSource)).toBe('ui');
+    expect(priorityOf('com.example.HomeScreenKt', null)).toBe('other');
+    expect(priorityOf('com.example.FormatKt', 'fun format(): String = ""')).toBe('other');
+    expect(priorityOf('com.example.Home', composeSource)).toBe('other');
+  });
 });
 
 describe('isGenerated', () => {
@@ -165,6 +179,28 @@ describe('findUntested', () => {
       buildErrors: [],
       outputTail: '',
     });
+  });
+
+  it('lists Compose files and activities last, however many lines they miss', async () => {
+    await writeFiles(projectDir, {
+      'app/src/main/kotlin/p/HomeScreen.kt': '@Composable\nfun HomeScreen() {}\n',
+      'app/src/main/kotlin/p/Format.kt': 'fun format(): String = ""\n',
+    });
+    const xml = report([
+      { name: 'p/HomeScreenKt', file: 'HomeScreen.kt', lines: [0, 90] },
+      { name: 'p/MainActivity', lines: [0, 50] },
+      { name: 'p/FormatKt', file: 'Format.kt', lines: [0, 2] },
+      { name: 'p/Mapper', lines: [0, 1] },
+    ]);
+
+    const result = await findUntested(context(gradleWriting(xml)), { module: ':app' });
+
+    expect(result.classes.map((entry) => [entry.className, entry.priority])).toEqual([
+      ['p.FormatKt', 'other'],
+      ['p.Mapper', 'other'],
+      ['p.HomeScreenKt', 'ui'],
+      ['p.MainActivity', 'ui'],
+    ]);
   });
 
   it('counts nested classes and lambdas in their top-level class', async () => {

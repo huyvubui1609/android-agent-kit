@@ -68,8 +68,9 @@ the project changes. The result says which happened in `koverSource`: `project` 
 
 `find_untested` counts nested classes and lambdas in their top-level class, leaves out generated
 classes such as `BuildConfig` and Hilt factories, and ranks the rest: view models first, then use
-cases, then other classes, each group by the number of missed lines. Every entry has the source
-file and the methods that no test reaches.
+cases, then other classes, then user-interface classes (activities, fragments, and files of
+`@Composable` functions, which local unit tests rarely reach). Each group is ordered by the number
+of missed lines. Every entry has the source file and the methods that no test reaches.
 
 `coverage_delta` compares with the previous successful call for the same module and variant. It
 keeps that measurement in the module's `build/android-test-mcp/` directory, so the comparison
