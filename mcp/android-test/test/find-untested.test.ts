@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { KoverContext } from '../src/gradle/kover.js';
 import type { GradleRunner } from '../src/gradle/runner.js';
-import { findUntested, isGenerated, priorityOf } from '../src/tools/find-untested.js';
+import {
+  findUntested,
+  formatLineRanges,
+  isGenerated,
+  priorityOf,
+} from '../src/tools/find-untested.js';
 import { scriptedGradle } from './helpers/fake-gradle.js';
 import { createTempDir, removeTempDir, writeFiles } from './helpers/temp-project.js';
 
@@ -46,6 +51,7 @@ describe('priorityOf', () => {
   it('recognizes activities and fragments by the class name', () => {
     expect(priorityOf('com.example.MainActivity')).toBe('ui');
     expect(priorityOf('com.example.SettingsFragment')).toBe('ui');
+    expect(priorityOf('com.example.TodoApplication')).toBe('ui');
   });
 
   it('recognizes a Kotlin file of composable functions by its source', () => {
@@ -68,6 +74,8 @@ describe('isGenerated', () => {
     'com.example.MainActivity_MembersInjector',
     'com.example.AppDatabase_Impl',
     'com.example.LoginViewModel_HiltModules',
+    'com.example.LoginViewModel_HiltModules_KeyModule_Provide_LazyMapKey',
+    'com.example.LoginViewModel_Factory_Impl',
     'com.example.ComposableSingletons',
     'com.example.databinding.ActivityMainBinding',
   ])('treats %s as generated', (className) => {
@@ -82,6 +90,24 @@ describe('isGenerated', () => {
     'com.example.FormatKt',
   ])('treats %s as written by hand', (className) => {
     expect(isGenerated(className)).toBe(false);
+  });
+});
+
+describe('formatLineRanges', () => {
+  it('joins consecutive lines into ranges', () => {
+    expect(formatLineRanges([3, 4, 5, 9, 12, 13])).toBe('3-5, 9, 12-13');
+    expect(formatLineRanges([7])).toBe('7');
+    expect(formatLineRanges([])).toBe('');
+  });
+
+  it('sorts the lines first', () => {
+    expect(formatLineRanges([9, 3, 4])).toBe('3-4, 9');
+  });
+
+  it('stops after twelve ranges', () => {
+    const lines = Array.from({ length: 20 }, (_, index) => index * 2);
+
+    expect(formatLineRanges(lines)).toBe('0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, …');
   });
 });
 
@@ -171,9 +197,11 @@ describe('findUntested', () => {
           className: 'p.LoginViewModel',
           priority: 'viewmodel',
           sourceFile: 'app/src/main/kotlin/p/LoginViewModel.kt',
+          testFile: null,
           lines: { covered: 3, missed: 9, percent: 25 },
           branches: { covered: 1, missed: 3, percent: 25 },
           untestedMethods: ['reset', 'submit'],
+          missedLines: '',
         },
       ],
       buildErrors: [],
@@ -200,6 +228,50 @@ describe('findUntested', () => {
       ['p.Mapper', 'other'],
       ['p.HomeScreenKt', 'ui'],
       ['p.MainActivity', 'ui'],
+    ]);
+  });
+
+  it('names the existing test file of a class, and of a Kotlin file class', async () => {
+    await writeFiles(projectDir, {
+      'app/src/test/kotlin/p/LoginViewModelTest.kt': '',
+      'app/src/testDebug/java/p/FormatTest.java': '',
+      'app/src/androidTest/kotlin/p/MapperTest.kt': '',
+    });
+    const xml = report([
+      { name: 'p/LoginViewModel', lines: [1, 5] },
+      { name: 'p/FormatKt', file: 'Format.kt', lines: [1, 4] },
+      { name: 'p/Mapper', lines: [1, 3] },
+    ]);
+
+    const result = await findUntested(context(gradleWriting(xml)), { module: ':app' });
+
+    expect(result.classes.map((entry) => [entry.className, entry.testFile])).toEqual([
+      ['p.LoginViewModel', 'app/src/test/kotlin/p/LoginViewModelTest.kt'],
+      ['p.FormatKt', 'app/src/testDebug/java/p/FormatTest.java'],
+      ['p.Mapper', null],
+    ]);
+  });
+
+  it('does not call a method untested when another method of the same name is covered', async () => {
+    const xml = `<report name="r"><package name="p">
+      <class name="p/LoadUseCase" sourcefilename="LoadUseCase.kt">
+        <method name="invoke" desc="()V"><counter type="LINE" missed="0" covered="4"/></method>
+        <method name="invoke" desc="(Lp/LoadUseCase;)V"><counter type="LINE" missed="1" covered="0"/></method>
+        <method name="reset" desc="()V"><counter type="LINE" missed="2" covered="0"/></method>
+        <counter type="LINE" missed="3" covered="4"/>
+      </class>
+      <sourcefile name="LoadUseCase.kt">
+        <line nr="10" mi="0" ci="3" mb="0" cb="0"/>
+        <line nr="20" mi="2" ci="0" mb="0" cb="0"/>
+        <line nr="21" mi="1" ci="0" mb="0" cb="0"/>
+        <line nr="30" mi="4" ci="0" mb="0" cb="0"/>
+      </sourcefile>
+    </package><counter type="LINE" missed="3" covered="4"/></report>`;
+
+    const result = await findUntested(context(gradleWriting(xml)), { module: ':app' });
+
+    expect(result.classes).toMatchObject([
+      { className: 'p.LoadUseCase', untestedMethods: ['reset'], missedLines: '20-21, 30' },
     ]);
   });
 

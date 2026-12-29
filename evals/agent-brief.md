@@ -49,6 +49,7 @@ Read and write source files with your normal file tools.
 
 ## Rules
 
+- Work only inside `{{PROJECT_DIR}}`. Read or change nothing in any other copy of the project.
 - Change only files under the module's `src/test/` directory. Do not change production code, build
   files, or existing tests.
 - Do not add dependencies. Use the test libraries that the module already has.

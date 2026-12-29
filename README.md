@@ -8,6 +8,10 @@ Codex, GitHub Copilot, Gemini CLI, and others.
 
 Pre-release. Nothing is published to npm yet, so the MCP server is installed from source.
 
+In an [evaluation](docs/eval.md) on three Android repositories, including Now in Android, an agent
+with this kit wrote 68 unit tests, of which 67 passed on their first run. The document gives the
+method, the numbers per repository, and the limits of the result.
+
 ## Tools
 
 | Tool                                                     | Kind       | What it does                                                                                |
@@ -110,8 +114,8 @@ skills/      Agent Skills, one directory per skill
 rules/       Steering and rules snippets for Kiro, Cursor, Claude Code, and AGENTS.md
 workflows/   Hooks, prompts, and CI templates
 mcp/         MCP servers, one npm package per directory
-evals/       Evaluation scripts and results, shared by all tools
-docs/        Decisions and per-tool documentation
+evals/       Evaluation harness and results, shared by all tools
+docs/        Decisions and the evaluation report
 scripts/     Repository tooling, such as the skill validator
 ```
 

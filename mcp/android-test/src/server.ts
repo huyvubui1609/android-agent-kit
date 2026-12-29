@@ -113,6 +113,7 @@ const runTestsOutput = {
     }),
   ),
   omittedFailures: z.number(),
+  skippedTests: z.array(z.string()).describe('Skipped tests as `Class.test name`.'),
   buildErrors: z.array(z.string()),
   outputTail: z.string(),
 };
@@ -174,7 +175,16 @@ const findUntestedOutput = {
       sourceFile: z.string().nullable().describe('Relative to the project root.'),
       lines: counterSchema,
       branches: counterSchema,
-      untestedMethods: z.array(z.string()).describe('Methods in which no line is covered.'),
+      testFile: z
+        .string()
+        .nullable()
+        .describe('The existing test file <Class>Test, or null when the class has none.'),
+      untestedMethods: z
+        .array(z.string())
+        .describe('Methods in which no line is covered. They can be private.'),
+      missedLines: z
+        .string()
+        .describe('Lines of the source file without coverage, as ranges such as `13-16, 40`.'),
     }),
   ),
 };
@@ -306,7 +316,7 @@ export function createServer(options: ServerOptions): McpServer {
     {
       title: 'Find untested classes',
       description:
-        'Runs the unit tests of one module with Kover and lists the classes that have lines without coverage. View models come first, then use cases, then other classes, and user-interface classes last; within a group, the class with the most missed lines comes first. Each entry has the source file and the methods that no test reaches. If the module does not apply Kover, the server applies it for this build only, without changing a file.',
+        'Runs the unit tests of one module with Kover and lists the classes that have lines without coverage. View models come first, then use cases, then other classes, and user-interface classes last; within a group, the class with the most missed lines comes first. Each entry has the source file, the existing test file if there is one, the methods that no test reaches, and the line numbers without coverage. If the module does not apply Kover, the server applies it for this build only, without changing a file.',
       inputSchema: {
         module: moduleInput,
         variant: variantInput,

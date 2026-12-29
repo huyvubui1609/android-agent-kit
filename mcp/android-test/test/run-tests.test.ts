@@ -86,6 +86,7 @@ describe('runTests', () => {
       totals: { tests: 3, passed: 3, failed: 0, skipped: 0 },
       failures: [],
       omittedFailures: 0,
+      skippedTests: [],
       buildErrors: [],
       outputTail: '',
     });
@@ -140,6 +141,9 @@ describe('runTests', () => {
       outputTail: '',
     });
     expect(result.failures.map((failure) => failure.testName)).toEqual(['greet shouts the name']);
+    expect(result.skippedTests).toEqual([
+      'fixture.greeter.GreeterTest.greet supports other languages',
+    ]);
   });
 
   it('reports a build failure and ignores results left over from an earlier run', async () => {

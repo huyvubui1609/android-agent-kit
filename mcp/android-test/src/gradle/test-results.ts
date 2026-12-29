@@ -25,9 +25,12 @@ export interface TestSummary {
   failures: TestFailure[];
   /** Number of failures left out of `failures`. */
   omittedFailures: number;
+  /** Skipped tests as `Class.test name`. At most `MAX_SKIPPED_TESTS`. */
+  skippedTests: string[];
 }
 
 export const MAX_FAILURES = 25;
+export const MAX_SKIPPED_TESTS = 25;
 const MAX_MESSAGE_CHARS = 2000;
 const MAX_STACK_FRAMES = 8;
 
@@ -102,6 +105,7 @@ function emptySummary(): TestSummary {
     totals: { tests: 0, passed: 0, failed: 0, skipped: 0 },
     failures: [],
     omittedFailures: 0,
+    skippedTests: [],
   };
 }
 
@@ -117,6 +121,10 @@ function addTestCase(summary: TestSummary, testCase: XmlNode): void {
     }
   } else if ('skipped' in testCase) {
     summary.totals.skipped += 1;
+    if (summary.skippedTests.length < MAX_SKIPPED_TESTS) {
+      const testName = text(testCase, '@_name').replace(/\(\)$/, '');
+      summary.skippedTests.push(`${text(testCase, '@_classname')}.${testName}`);
+    }
   } else {
     summary.totals.passed += 1;
   }

@@ -20,13 +20,23 @@ export interface ClassCoverage {
   methods: MethodCoverage[];
 }
 
+export interface SourceFileCoverage {
+  /** Package of the file, with dots. */
+  packageName: string;
+  /** Name of the file, without a directory. */
+  name: string;
+  /** Numbers of the lines that have code and no coverage, in ascending order. */
+  missedLines: number[];
+}
+
 export interface CoverageReport {
   lines: Counter;
   branches: Counter;
   classes: ClassCoverage[];
+  sourceFiles: SourceFileCoverage[];
 }
 
-const ARRAY_TAGS = new Set(['package', 'class', 'method', 'counter']);
+const ARRAY_TAGS = new Set(['package', 'class', 'method', 'counter', 'sourcefile', 'line']);
 
 const parser = new XMLParser({
   ignoreAttributes: false,
@@ -80,7 +90,18 @@ export function parseCoverageReport(xml: string): CoverageReport {
   }
 
   const classes: ClassCoverage[] = [];
+  const sourceFiles: SourceFileCoverage[] = [];
   for (const packageNode of children(report, 'package')) {
+    for (const fileNode of children(packageNode, 'sourcefile')) {
+      sourceFiles.push({
+        packageName: attribute(packageNode, 'name').replaceAll('/', '.'),
+        name: attribute(fileNode, 'name'),
+        missedLines: children(fileNode, 'line')
+          .filter((line) => count(attribute(line, 'ci')) === 0 && count(attribute(line, 'mi')) > 0)
+          .map((line) => count(attribute(line, 'nr')))
+          .sort((left, right) => left - right),
+      });
+    }
     for (const classNode of children(packageNode, 'class')) {
       const sourceFileName = attribute(classNode, 'sourcefilename');
       classes.push({
@@ -95,7 +116,12 @@ export function parseCoverageReport(xml: string): CoverageReport {
       });
     }
   }
-  return { lines: counter(report, 'LINE'), branches: counter(report, 'BRANCH'), classes };
+  return {
+    lines: counter(report, 'LINE'),
+    branches: counter(report, 'BRANCH'),
+    classes,
+    sourceFiles,
+  };
 }
 
 /**

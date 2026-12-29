@@ -45,7 +45,7 @@ module. The result has one of these statuses:
 | `cancelled`    | The agent cancelled the call.                                                      |
 
 Stack frames from JUnit, Gradle, and the JDK are left out, so the frames that remain point into the
-project's own code.
+project's own code. `skippedTests` names the tests that were skipped.
 
 ### find_untested and coverage_delta
 
@@ -70,7 +70,8 @@ the project changes. The result says which happened in `koverSource`: `project` 
 classes such as `BuildConfig` and Hilt factories, and ranks the rest: view models first, then use
 cases, then other classes, then user-interface classes (activities, fragments, and files of
 `@Composable` functions, which local unit tests rarely reach). Each group is ordered by the number
-of missed lines. Every entry has the source file and the methods that no test reaches.
+of missed lines. Every entry has the source file, the existing test file if the class has one, the
+methods that no test reaches, and the line numbers without coverage.
 
 `coverage_delta` compares with the previous successful call for the same module and variant. It
 keeps that measurement in the module's `build/android-test-mcp/` directory, so the comparison
@@ -113,6 +114,10 @@ Code, and Cursor configuration.
 - Test results and coverage reports are read from the module's `build/` directory. A module that
   moves its build directory is not supported.
 - Coverage is measured only when every unit test of the module and variant passes.
+- `find_untested` cannot tell that a class needs a device, such as one that uses the Android key
+  store. It reports the lines of a source file, so classes that share a file share `missedLines`.
+- The init script applies Kover through `gradle.lifecycle.beforeProject`, which exists from Gradle
+  8.8. On older versions it falls back to `allprojects`. That path has no test.
 
 ## Develop
 

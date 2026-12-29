@@ -1,0 +1,120 @@
+{
+  "toolCalls": 7,
+  "callsByTool": {
+    "coverage_delta": 2,
+    "find_untested": 1,
+    "run_tests": 4
+  },
+  "wallClockSeconds": 526,
+  "toolSeconds": 247,
+  "testRuns": [
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelSaveAndLoadTest",
+      "status": "passed",
+      "tests": 10,
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelRefreshAndMessageTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelRefreshAndErrorTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": null,
+      "status": "passed",
+      "tests": 68,
+      "passed": 68,
+      "failed": 0
+    }
+  ],
+  "firstRuns": [
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelSaveAndLoadTest",
+      "status": "passed",
+      "tests": 10,
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelRefreshAndMessageTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelRefreshAndErrorTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": null,
+      "status": "passed",
+      "tests": 68,
+      "passed": 68,
+      "failed": 0
+    }
+  ],
+  "lastRuns": [
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelSaveAndLoadTest",
+      "status": "passed",
+      "tests": 10,
+      "passed": 10,
+      "failed": 0
+    },
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelRefreshAndMessageTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelRefreshAndErrorTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": null,
+      "status": "passed",
+      "tests": 68,
+      "passed": 68,
+      "failed": 0
+    }
+  ],
+  "coverageBefore": {
+    "linePercent": 18.7,
+    "branchPercent": 18.4,
+    "coveredLines": 290,
+    "missedLines": 1263
+  },
+  "coverageAfter": {
+    "linePercent": 19.8,
+    "branchPercent": 20.4,
+    "coveredLines": 308,
+    "missedLines": 1245
+  },
+  "addedTests": {
+    "files": [
+      "app/src/test/java/com/example/android/architecture/blueprints/todoapp/addedittask/AddEditTaskViewModelSaveAndLoadTest.kt",
+      "app/src/test/java/com/example/android/architecture/blueprints/todoapp/statistics/StatisticsViewModelRefreshAndErrorTest.kt",
+      "app/src/test/java/com/example/android/architecture/blueprints/todoapp/taskdetail/TaskDetailViewModelRefreshAndMessageTest.kt"
+    ],
+    "testFunctions": 22
+  }
+}

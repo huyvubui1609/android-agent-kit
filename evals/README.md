@@ -35,6 +35,7 @@ node evals/summarize.ts --log evals/.ws/runs/<repo>.jsonl --project evals/.ws/<r
 | `call-log.ts`    | The log format, and the function that turns a log into a run summary. |
 | `summarize.ts`   | Prints the summary of a log as JSON.                                  |
 | `agent-brief.md` | The instructions that the agent under test receives.                  |
+| `results/`       | The summary of each measured run, by date.                            |
 
 ## What the summary contains
 

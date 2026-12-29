@@ -169,3 +169,17 @@ The alternative was to keep it in the memory of the server. An agent session oft
 server process, and the comparison is the point of the tool, so it must survive a restart. The
 build directory is ignored by version control and removed by `gradle clean`, which is the reset a
 developer expects.
+
+## 16. The evaluation measures from a log, not from the agent's report
+
+Date: 2026-12-29
+
+The agent under test reaches Gradle only through `evals/mcp-call.ts`, which calls the real MCP
+server over stdio and logs every call. `evals/summarize.ts` turns the log and `git status` of the
+repository under test into the numbers in `docs/eval.md`.
+
+The alternative was to ask the agent how many tests it wrote and how often they failed. An agent's
+account of its own work is the thing under evaluation, so it cannot also be the measurement.
+
+Cost: the agent uses a command-line bridge, not its own MCP client, so the evaluation does not
+cover how a client presents the tools.

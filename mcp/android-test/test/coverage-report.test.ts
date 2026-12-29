@@ -23,6 +23,9 @@ describe('parseCoverageReport', () => {
           ],
         },
       ],
+      sourceFiles: [
+        { packageName: 'fixture.calculator', name: 'Calculator.kt', missedLines: [13, 14, 15, 16] },
+      ],
     });
   });
 
@@ -52,6 +55,7 @@ describe('parseCoverageReport', () => {
       lines: { covered: 0, missed: 0 },
       branches: { covered: 0, missed: 0 },
       classes: [],
+      sourceFiles: [],
     });
   });
 

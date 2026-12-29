@@ -1,0 +1,120 @@
+{
+  "toolCalls": 7,
+  "callsByTool": {
+    "coverage_delta": 2,
+    "find_untested": 1,
+    "run_tests": 4
+  },
+  "wallClockSeconds": 582,
+  "toolSeconds": 270,
+  "testRuns": [
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetSearchContentsUseCaseTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetRecentSearchQueriesUseCaseTest",
+      "status": "passed",
+      "tests": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetFollowableTopicsUseCaseUpdatesTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": null,
+      "status": "passed",
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+    }
+  ],
+  "firstRuns": [
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetSearchContentsUseCaseTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetRecentSearchQueriesUseCaseTest",
+      "status": "passed",
+      "tests": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetFollowableTopicsUseCaseUpdatesTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": null,
+      "status": "passed",
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+    }
+  ],
+  "lastRuns": [
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetSearchContentsUseCaseTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetRecentSearchQueriesUseCaseTest",
+      "status": "passed",
+      "tests": 4,
+      "passed": 4,
+      "failed": 0
+    },
+    {
+      "filter": "com.google.samples.apps.nowinandroid.core.domain.GetFollowableTopicsUseCaseUpdatesTest",
+      "status": "passed",
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    {
+      "filter": null,
+      "status": "passed",
+      "tests": 18,
+      "passed": 18,
+      "failed": 0
+    }
+  ],
+  "coverageBefore": {
+    "linePercent": 42.1,
+    "branchPercent": 100,
+    "coveredLines": 16,
+    "missedLines": 22
+  },
+  "coverageAfter": {
+    "linePercent": 94.7,
+    "branchPercent": 100,
+    "coveredLines": 36,
+    "missedLines": 2
+  },
+  "addedTests": {
+    "files": [
+      "core/domain/src/test/kotlin/com/google/samples/apps/nowinandroid/core/domain/GetFollowableTopicsUseCaseUpdatesTest.kt",
+      "core/domain/src/test/kotlin/com/google/samples/apps/nowinandroid/core/domain/GetRecentSearchQueriesUseCaseTest.kt",
+      "core/domain/src/test/kotlin/com/google/samples/apps/nowinandroid/core/domain/GetSearchContentsUseCaseTest.kt"
+    ],
+    "testFunctions": 16
+  }
+}

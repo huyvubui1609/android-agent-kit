@@ -21,6 +21,7 @@ describe('summarizeReports', () => {
       totals: { tests: 3, passed: 3, failed: 0, skipped: 0 },
       failures: [],
       omittedFailures: 0,
+      skippedTests: [],
     });
   });
 
@@ -38,6 +39,7 @@ describe('summarizeReports', () => {
         },
       ],
       omittedFailures: 0,
+      skippedTests: ['fixture.greeter.GreeterTest.greet supports other languages'],
     });
   });
 

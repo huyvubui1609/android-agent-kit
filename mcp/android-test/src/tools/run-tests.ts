@@ -43,6 +43,8 @@ export interface RunTestsResult {
   totals: TestTotals | null;
   failures: TestFailure[];
   omittedFailures: number;
+  /** Skipped tests as `Class.test name`. At most 25. */
+  skippedTests: string[];
   /** Compiler errors and Gradle's failure reason, when the build failed. */
   buildErrors: string[];
   /** End of the Gradle output, when the run neither passed nor failed on tests. */
@@ -125,6 +127,7 @@ export async function runTests(
     totals: null,
     failures: [],
     omittedFailures: 0,
+    skippedTests: [],
     buildErrors: [],
     outputTail: tailOf(run.output, OUTPUT_TAIL_LINES),
   } satisfies Partial<RunTestsResult>;
@@ -149,7 +152,7 @@ export async function runTests(
     const resultsDir = path.join(context.projectDir, module.dir, 'build', 'test-results', taskName);
     const summary = await readTestResults(resultsDir);
     if (summary !== null && summary.totals.tests > 0) {
-      const { totals, failures, omittedFailures } = summary;
+      const { totals, failures, omittedFailures, skippedTests } = summary;
       const failed = totals.failed > 0;
       return {
         ...base,
@@ -160,6 +163,7 @@ export async function runTests(
         totals,
         failures,
         omittedFailures,
+        skippedTests,
         outputTail: '',
       };
     }
