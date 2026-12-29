@@ -6,7 +6,8 @@ Codex, GitHub Copilot, Gemini CLI, and others.
 
 ## Status
 
-Pre-release. Nothing is published to npm yet, so the MCP server is installed from source.
+Version 0.1.0 of the MCP server is on npm as
+[`@huyvubui1609/android-test-mcp`](https://www.npmjs.com/package/@huyvubui1609/android-test-mcp).
 
 In an [evaluation](docs/eval.md) on three Android repositories, including Now in Android, an agent
 with this kit wrote 68 unit tests, of which 67 passed on their first run. The document gives the
@@ -24,19 +25,8 @@ them and read the result. Each also works alone.
 
 ## Install the android-test MCP server
 
-Until the first npm release, build the server from source. You need Node.js 22.18 or newer, and a
-JDK to run Gradle.
-
-```bash
-git clone https://github.com/huyvubui1609/android-agent-kit.git
-cd android-agent-kit
-npm ci
-npm run build
-```
-
-Then point your agent at `mcp/android-test/dist/cli.js`, using the absolute path of your clone.
-On Windows, write the path with forward slashes, for example
-`C:/src/android-agent-kit/mcp/android-test/dist/cli.js`.
+You need Node.js 22 or newer, and a JDK to run Gradle. The agent starts the server with `npx`, so
+there is nothing to install by hand.
 
 The server works on one Gradle project. By default that is the directory the agent starts the
 server in, which is normally the root of your workspace. If `list_modules` reports that it cannot
@@ -51,8 +41,8 @@ Add the server to `.kiro/settings/mcp.json` in your Android project, or to
 {
   "mcpServers": {
     "android-test": {
-      "command": "node",
-      "args": ["/absolute/path/to/android-agent-kit/mcp/android-test/dist/cli.js"]
+      "command": "npx",
+      "args": ["-y", "@huyvubui1609/android-test-mcp"]
     }
   }
 }
@@ -65,7 +55,7 @@ shares it. Leave the flag out to keep the server private to you.
 
 ```bash
 claude mcp add --transport stdio --scope project android-test -- \
-  node /absolute/path/to/android-agent-kit/mcp/android-test/dist/cli.js
+  npx -y @huyvubui1609/android-test-mcp
 ```
 
 ### Cursor
@@ -78,24 +68,28 @@ in every project:
   "mcpServers": {
     "android-test": {
       "type": "stdio",
-      "command": "node",
-      "args": ["/absolute/path/to/android-agent-kit/mcp/android-test/dist/cli.js"]
+      "command": "npx",
+      "args": ["-y", "@huyvubui1609/android-test-mcp"]
     }
   }
 }
 ```
 
-### After the first npm release
+### From source
 
-The package will be published as `@huyvubui1609/android-test-mcp`. From then on, replace the
-`node` command above with `npx`, and no clone is needed:
+To run the server from a clone, build it and point the agent at the compiled entry file:
 
-```json
-{
-  "command": "npx",
-  "args": ["-y", "@huyvubui1609/android-test-mcp"]
-}
+```bash
+git clone https://github.com/huyvubui1609/android-agent-kit.git
+cd android-agent-kit
+npm ci
+npm run build
 ```
+
+Then use `"command": "node"` and
+`"args": ["/absolute/path/to/android-agent-kit/mcp/android-test/dist/cli.js"]` in the
+configuration above. On Windows, write the path with forward slashes. Working on the repository
+needs Node.js 22.18 or newer.
 
 ## Install the skills
 

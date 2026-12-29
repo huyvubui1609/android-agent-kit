@@ -5,7 +5,7 @@ run Android unit tests and read the outcome. The agent writes the tests. The ser
 runs them with Gradle and returns what happened as data, so the agent can iterate until the tests
 pass instead of guessing from a wall of build output.
 
-npm package: `@huyvubui1609/android-test-mcp` (not published yet).
+npm package: [`@huyvubui1609/android-test-mcp`](https://www.npmjs.com/package/@huyvubui1609/android-test-mcp).
 
 ## Tools
 
@@ -78,6 +78,8 @@ keeps that measurement in the module's `build/android-test-mcp/` directory, so t
 survives a restart of the server, and `gradle clean` resets it.
 
 ## Configuration
+
+Agents start the server with `npx -y @huyvubui1609/android-test-mcp`. It needs Node.js 22 or newer.
 
 ```
 android-test-mcp [--project-dir <path>]

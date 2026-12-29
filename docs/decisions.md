@@ -83,9 +83,9 @@ fields cannot be used.
 Date: 2026-12-29
 
 A new package starts with `"private": true`, which makes `npm publish` fail. Remove the flag only
-when the owner approves its first release. The owner approved `@huyvubui1609/android-test-mcp`
-0.1.0 on 2026-12-29, so its flag is removed. It is not on npm yet. A release is tagged
-`<package>-v<version>`, for example `android-test-mcp-v0.1.0`.
+when the owner approves its first release. `@huyvubui1609/android-test-mcp` 0.1.0 was approved and
+published on 2026-12-29. The npm scope belongs to the npm organization `huyvubui1609`. A release
+is tagged `<package>-v<version>`, for example `android-test-mcp-v0.1.0`.
 
 ## 9. GitHub Actions are pinned to commit SHAs
 
