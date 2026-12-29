@@ -1,0 +1,38 @@
+{
+  "name": "android-agent-kit",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Agent skills, rules, workflows, and MCP servers for Android development with AI coding agents.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huyvubui1609/android-agent-kit.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "workspaces": [
+    "mcp/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run && npm run test --workspaces --if-present",
+    "validate:skills": "node scripts/validate-skills.ts",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run build && npm test && npm run validate:skills"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

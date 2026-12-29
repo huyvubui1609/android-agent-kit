@@ -1,0 +1,38 @@
+{
+  "name": "@huyvubui1609/android-test-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MCP server that lets an AI coding agent run and verify Android unit tests.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huyvubui1609/android-agent-kit.git",
+    "directory": "mcp/android-test"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "android",
+    "gradle",
+    "unit-testing"
+  ],
+  "type": "module",
+  "bin": {
+    "android-test-mcp": "dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  }
+}
