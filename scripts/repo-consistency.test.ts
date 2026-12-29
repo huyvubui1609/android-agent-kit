@@ -14,4 +14,9 @@ describe('repository consistency', () => {
 
     expect(fromServer).toBe(fromSkill);
   });
+
+  // npm packs only files inside the package directory, so the package carries copies.
+  it.each(['LICENSE', 'NOTICE'])('the android-test package ships the root %s', async (file) => {
+    expect(await read(`mcp/android-test/${file}`)).toBe(await read(file));
+  });
 });

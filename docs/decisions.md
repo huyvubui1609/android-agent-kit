@@ -39,8 +39,9 @@ network transport adds nothing yet. Every supported agent can start a stdio serv
 Date: 2026-12-29
 
 The whole repository is licensed under Apache-2.0. Every `package.json` and every `SKILL.md`
-declares it. Before a package is published, copy the root `LICENSE` and `NOTICE` into the package
-directory, because npm only packs files that are inside it.
+declares it. A published package carries its own copy of `LICENSE` and `NOTICE`, because npm only
+packs files that are inside the package directory. A test in `scripts/` fails when a copy differs
+from the root file.
 
 ## 5. Supported Node.js versions
 
@@ -81,8 +82,10 @@ fields cannot be used.
 
 Date: 2026-12-29
 
-Every `package.json` has `"private": true`, which makes `npm publish` fail. Remove the flag from a
-package only when its first release is approved.
+A new package starts with `"private": true`, which makes `npm publish` fail. Remove the flag only
+when the owner approves its first release. The owner approved `@huyvubui1609/android-test-mcp`
+0.1.0 on 2026-12-29, so its flag is removed. It is not on npm yet. A release is tagged
+`<package>-v<version>`, for example `android-test-mcp-v0.1.0`.
 
 ## 9. GitHub Actions are pinned to commit SHAs
 

@@ -87,8 +87,8 @@ The server works on one Gradle project: the directory given by `--project-dir`, 
 environment variable `ANDROID_TEST_MCP_PROJECT_DIR`, else the current directory. Gradle needs a
 JDK. The server uses `JAVA_HOME` when it is set, and `java` from the `PATH` otherwise.
 
-See the [root README](../../README.md#install-the-android-test-mcp-server) for the Kiro, Claude
-Code, and Cursor configuration.
+See the [repository README](https://github.com/huyvubui1609/android-agent-kit#install-the-android-test-mcp-server)
+for the Kiro, Claude Code, and Cursor configuration.
 
 ## Safety
 
@@ -137,4 +137,4 @@ run. They take one to two minutes once Gradle's caches are warm.
 
 ## License
 
-[Apache-2.0](../../LICENSE)
+[Apache-2.0](LICENSE)

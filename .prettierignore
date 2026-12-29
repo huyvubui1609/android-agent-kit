@@ -1,5 +1,5 @@
 package-lock.json
-LICENSE
+**/LICENSE
 **/fixtures/
 **/test/data/
 evals/results/

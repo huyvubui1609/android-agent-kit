@@ -1,9 +1,11 @@
 {
   "name": "@huyvubui1609/android-test-mcp",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "MCP server that lets an AI coding agent run and verify Android unit tests.",
   "license": "Apache-2.0",
+  "author": "huyvubui1609",
+  "homepage": "https://github.com/huyvubui1609/android-agent-kit/tree/main/mcp/android-test#readme",
+  "bugs": "https://github.com/huyvubui1609/android-agent-kit/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/huyvubui1609/android-agent-kit.git",
@@ -22,14 +24,19 @@
   },
   "files": [
     "dist",
-    "resources"
+    "resources",
+    "NOTICE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "npm run clean && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:integration": "npm run build && vitest run --config vitest.integration.config.ts"
