@@ -91,3 +91,54 @@ Date: 2026-12-29
 Workflows reference each action by full commit SHA, with the version in a comment. A tag can be
 moved to different code. A commit SHA cannot. Use action versions that run on the `node24` runtime
 (`actions/checkout` and `actions/setup-node` from v5 on); older versions run on `node20`.
+
+## 10. The server starts Gradle without a shell
+
+Date: 2026-12-29
+
+`run_tests` starts the project's Gradle wrapper JAR with `java` and passes the arguments as a
+list: `java -classpath gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain`.
+This is what the `gradlew` scripts do.
+
+The alternative was to run `gradlew` or `gradlew.bat`. On Windows, Node.js starts a `.bat` file
+only through `cmd.exe`, which parses the command line again, so a test filter chosen by the agent
+could be read as a command. Without a shell, that cannot happen on any platform.
+
+Cost: the server does not read `JAVA_OPTS` or `GRADLE_OPTS`, which the scripts pass to the small
+launcher JVM. Settings for the build itself, in `gradle.properties`, still apply.
+
+## 11. Modules come from the settings file, read as text
+
+Date: 2026-12-29
+
+`list_modules` parses `settings.gradle(.kts)` for `include` calls and `projectDir` overrides. It
+does not start Gradle, so it answers in milliseconds and works before the project builds.
+`run_tests` accepts only modules found this way.
+
+Cost: modules that a settings script adds with code are not found, and the module kind (Android or
+JVM) is a guess from the build file. The package README lists these limits.
+
+## 12. The conventions guide is a tool and a resource, kept in two copies
+
+Date: 2026-12-29
+
+The guide is served as the MCP resource `android-test://conventions` and returned by the tool
+`test_conventions`. Several agents do not let the model read a resource on its own, and every
+agent can call a tool.
+
+The text lives in `skills/android-unit-test/references/test-conventions.md`, which is the copy to
+edit, and in `mcp/android-test/resources/`. The skill and the npm package are installed
+separately, so each must carry the file. A test in `scripts/` fails when the copies differ.
+
+## 13. Fixture projects and two levels of tests
+
+Date: 2026-12-29
+
+Unit tests replace Gradle with a stand-in and run on every Node.js version in CI. Integration
+tests start the built server over stdio and run real Gradle builds of two fixture projects in
+`mcp/android-test/fixtures/`: a Kotlin/JVM build and an Android library with product flavors. The
+Android fixture exists because the `test<Variant>UnitTest` task names and the flavor handling are
+the part most likely to break, and a JVM build does not exercise them.
+
+Cost: the integration job needs a JDK and the Android SDK and takes minutes. It runs as a separate
+CI job on Ubuntu and Windows.

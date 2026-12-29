@@ -6,19 +6,22 @@ Codex, GitHub Copilot, Gemini CLI, and others.
 
 ## Status
 
-Pre-release scaffold. Nothing is published to npm yet. The `android-test` MCP server builds, starts,
-and answers the MCP handshake, but it has no tools yet.
+Pre-release. Nothing is published to npm yet, so the MCP server is installed from source.
 
 ## Tools
 
-| Tool                                         | Kind       | What it does                                                             | Status             |
-| -------------------------------------------- | ---------- | ------------------------------------------------------------------------ | ------------------ |
-| [`android-test`](mcp/android-test/README.md) | MCP server | Lets an agent run Android unit tests and read failures and coverage.     | Scaffold, no tools |
-| `android-unit-test`                          | Skill      | Teaches an agent how to write Android unit tests and use the MCP server. | Planned            |
+| Tool                                                     | Kind       | What it does                                                              |
+| -------------------------------------------------------- | ---------- | ------------------------------------------------------------------------- |
+| [`android-test`](mcp/android-test/README.md)             | MCP server | Runs Android unit tests for an agent and returns the failures as data.    |
+| [`android-unit-test`](skills/android-unit-test/SKILL.md) | Skill      | Teaches an agent how to write Android unit tests and iterate on failures. |
+
+The two work together: the skill tells the agent how to write tests, and the MCP server lets it run
+them and read the result. Each also works alone.
 
 ## Install the android-test MCP server
 
-Until the first npm release, build the server from source. You need Node.js 22.18 or newer.
+Until the first npm release, build the server from source. You need Node.js 22.18 or newer, and a
+JDK to run Gradle.
 
 ```bash
 git clone https://github.com/huyvubui1609/android-agent-kit.git
@@ -30,6 +33,10 @@ npm run build
 Then point your agent at `mcp/android-test/dist/cli.js`, using the absolute path of your clone.
 On Windows, write the path with forward slashes, for example
 `C:/src/android-agent-kit/mcp/android-test/dist/cli.js`.
+
+The server works on one Gradle project. By default that is the directory the agent starts the
+server in, which is normally the root of your workspace. If `list_modules` reports that it cannot
+find `settings.gradle`, add `"--project-dir", "/absolute/path/to/your/android/project"` to `args`.
 
 ### Kiro
 
@@ -89,8 +96,8 @@ The package will be published as `@huyvubui1609/android-test-mcp`. From then on,
 ## Install the skills
 
 Skills follow the [Agent Skills specification](https://agentskills.io/specification) and live in
-`skills/<name>/SKILL.md`. Once the first skill lands, install it with the
-[`skills` CLI](https://github.com/vercel-labs/skills):
+`skills/<name>/SKILL.md`. Install them with the [`skills` CLI](https://github.com/vercel-labs/skills),
+which copies them into the skills directory of the agents you choose:
 
 ```bash
 npx skills add huyvubui1609/android-agent-kit
@@ -115,7 +122,7 @@ npm ci
 npm run check
 ```
 
-`npm run check` runs every step that CI runs:
+`npm run check` runs every step of the main CI job:
 
 | Command                   | What it does                                           |
 | ------------------------- | ------------------------------------------------------ |
@@ -125,6 +132,9 @@ npm run check
 | `npm run build`           | Compiles every package                                 |
 | `npm test`                | Runs the Vitest suites of the scripts and each package |
 | `npm run validate:skills` | Validates every `skills/*/SKILL.md`                    |
+
+The MCP server also has integration tests that run real Gradle builds. See its
+[README](mcp/android-test/README.md#develop).
 
 Design decisions are recorded in [docs/decisions.md](docs/decisions.md).
 

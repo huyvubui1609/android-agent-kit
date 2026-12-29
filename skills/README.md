@@ -1,7 +1,12 @@
 # Skills
 
-Agent Skills in the [Agent Skills format](https://agentskills.io/specification). No skill ships
-yet. The first one will be `android-unit-test`.
+Agent Skills in the [Agent Skills format](https://agentskills.io/specification).
+
+| Skill                                             | What it does                                                   |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| [`android-unit-test`](android-unit-test/SKILL.md) | Write and verify local unit tests for Android and Kotlin code. |
+
+Install them with `npx skills add huyvubui1609/android-agent-kit`.
 
 ## Layout
 

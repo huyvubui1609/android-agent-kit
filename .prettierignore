@@ -1,2 +1,4 @@
 package-lock.json
 LICENSE
+**/fixtures/
+**/test/data/

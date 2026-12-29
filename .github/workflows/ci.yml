@@ -44,3 +44,32 @@ jobs:
         run: npm test
       - name: Validate skills
         run: npm run validate:skills
+      - name: Check that the skills CLI discovers the skills
+        run: npx --yes skills@1.13.0 add . --list
+        env:
+          DISABLE_TELEMETRY: '1'
+
+  # Runs real Gradle builds of the fixture projects through the built server.
+  # The hosted runners provide the Android SDK and set ANDROID_HOME.
+  integration:
+    name: Gradle integration on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install dependencies
+        run: npm ci
+      - name: Run the integration tests
+        run: npm run test:integration --workspace @huyvubui1609/android-test-mcp
