@@ -5,7 +5,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { GradleRunner } from '../src/gradle/runner.js';
 import { createServer, SERVER_VERSION, type ServerOptions } from '../src/server.js';
-import { FIXTURES_DIR } from './helpers/temp-project.js';
+import { createTempDir, FIXTURES_DIR, removeTempDir, writeFiles } from './helpers/temp-project.js';
 
 const JVM_PROJECT = path.join(FIXTURES_DIR, 'jvm-project');
 
@@ -45,14 +45,63 @@ describe('android-test server', () => {
     expect(SERVER_VERSION).toBe(manifest.version);
   });
 
-  it('offers the three tools, with read-only hints on the tools that change nothing', async () => {
+  it('offers the five tools, with read-only hints on the tools that change nothing', async () => {
     const { tools } = await (await connect()).listTools();
 
     expect(tools.map((tool) => [tool.name, tool.annotations?.readOnlyHint])).toEqual([
       ['list_modules', true],
       ['run_tests', false],
+      ['find_untested', false],
+      ['coverage_delta', false],
       ['test_conventions', true],
     ]);
+  });
+
+  it('coverage_delta and find_untested run the Kover report and return its numbers', async () => {
+    const report = await readFile(new URL('./data/kover-jvm.xml', import.meta.url), 'utf8');
+    const projectDir = await createTempDir('server-coverage-');
+    await writeFiles(projectDir, {
+      'settings.gradle.kts': 'include(":calculator")',
+      'calculator/build.gradle.kts': 'plugins { kotlin("jvm") }',
+      'calculator/src/main/kotlin/fixture/calculator/Calculator.kt': '',
+    });
+    const calls: (readonly string[])[] = [];
+    const runGradle: GradleRunner = async (args) => {
+      calls.push(args);
+      await writeFiles(projectDir, { 'calculator/build/reports/kover/report.xml': report });
+      return { exitCode: 0, timedOut: false, cancelled: false, output: '', durationMs: 10 };
+    };
+    const connected = await connect({ projectDir, runGradle });
+
+    const coverage = await connected.callTool({
+      name: 'coverage_delta',
+      arguments: { module: ':calculator' },
+    });
+    const untested = await connected.callTool({
+      name: 'find_untested',
+      arguments: { module: ':calculator', limit: 5 },
+    });
+    await removeTempDir(projectDir);
+
+    expect(calls).toEqual([
+      [':calculator:koverXmlReport', '--console=plain'],
+      [':calculator:koverXmlReport', '--console=plain'],
+    ]);
+    expect(coverage.structuredContent).toMatchObject({
+      status: 'ok',
+      coverage: { lines: { covered: 4, missed: 4, percent: 50 } },
+      previous: null,
+    });
+    expect(untested.structuredContent).toMatchObject({
+      status: 'ok',
+      classes: [
+        {
+          className: 'fixture.calculator.Calculator',
+          sourceFile: 'calculator/src/main/kotlin/fixture/calculator/Calculator.kt',
+          untestedMethods: ['clamp'],
+        },
+      ],
+    });
   });
 
   it('list_modules returns the modules with their unit-test task', async () => {

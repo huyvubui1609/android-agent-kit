@@ -142,3 +142,30 @@ the part most likely to break, and a JVM build does not exercise them.
 
 Cost: the integration job needs a JDK and the Android SDK and takes minutes. It runs as a separate
 CI job on Ubuntu and Windows.
+
+## 14. Coverage works on projects that do not apply Kover
+
+Date: 2026-12-29
+
+`find_untested` and `coverage_delta` first run the module's own Kover task. When Gradle reports
+that the task does not exist, and offers no other Kover task, the server repeats the build with
+`--init-script` and its own script, which applies a pinned Kover version to that one module. The
+project's files are not changed.
+
+The alternative was to require Kover in the project. Many Android projects use JaCoCo or measure
+nothing, so the tools would fail on the projects that need them most.
+
+Cost: the first coverage call on such a module runs Gradle twice, and the injected Kover version
+must stay compatible with the project's Gradle, Kotlin, and Android Gradle plugin versions.
+
+## 15. The previous coverage measurement is stored in the build directory
+
+Date: 2026-12-29
+
+`coverage_delta` writes the totals of each successful measurement to
+`<module>/build/android-test-mcp/coverage-<task>.json` and compares the next measurement with it.
+
+The alternative was to keep it in the memory of the server. An agent session often outlives the
+server process, and the comparison is the point of the tool, so it must survive a restart. The
+build directory is ignored by version control and removed by `gradle clean`, which is the reset a
+developer expects.

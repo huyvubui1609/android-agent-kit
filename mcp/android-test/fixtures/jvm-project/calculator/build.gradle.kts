@@ -1,5 +1,8 @@
 plugins {
     kotlin("jvm")
+    // This module applies Kover itself. The greeter module does not, so that the
+    // fixture covers both ways the server gets a coverage report.
+    id("org.jetbrains.kotlinx.kover")
 }
 
 dependencies {

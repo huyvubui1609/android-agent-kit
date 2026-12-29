@@ -1,0 +1,26 @@
+// Gradle init script of the android-test MCP server.
+//
+// It applies the Kover plugin to one module, for one build, without changing
+// any file of the project. The server passes it with --init-script only when
+// the module does not apply Kover itself.
+//
+// The module is named by the project property androidTestMcp.koverModule,
+// for example -PandroidTestMcp.koverModule=:app.
+
+initscript {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+    dependencies {
+        classpath "org.jetbrains.kotlinx:kover-gradle-plugin:0.9.11"
+    }
+}
+
+def koverModule = gradle.startParameter.projectProperties["androidTestMcp.koverModule"]
+
+allprojects { project ->
+    if (project.path == koverModule) {
+        project.pluginManager.apply(kotlinx.kover.gradle.plugin.KoverGradlePlugin)
+    }
+}

@@ -1,3 +1,5 @@
+import { rm, stat } from 'node:fs/promises';
+import path from 'node:path';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { copyFixture, removeTempDir, writeFiles } from '../helpers/temp-project.js';
@@ -89,14 +91,13 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
     });
 
     expect(result).toMatchObject({ status: 'no_tests' });
-    await expect(
-      import('node:fs/promises').then((fs) => fs.stat(`${projectDir}/injected.txt`)),
-    ).rejects.toThrow();
+    await expect(stat(path.join(projectDir, 'injected.txt'))).rejects.toThrow();
   });
 
   it('reports compiler errors with project-relative paths when a test does not compile', async () => {
+    const brokenTest = 'calculator/src/test/kotlin/fixture/calculator/BrokenTest.kt';
     await writeFiles(projectDir, {
-      'calculator/src/test/kotlin/fixture/calculator/BrokenTest.kt': [
+      [brokenTest]: [
         'package fixture.calculator',
         '',
         'import org.junit.jupiter.api.Test',
@@ -112,6 +113,7 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
     });
 
     const result = await callTool(client, 'run_tests', { module: ':calculator' });
+    await rm(path.join(projectDir, brokenTest));
 
     expect(result).toMatchObject({ status: 'build_failed', totals: null, failures: [] });
     expect(result.buildErrors).toEqual(
@@ -121,5 +123,88 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
         ),
       ]),
     );
+  });
+
+  it('measures coverage with the Kover plugin that the module applies', async () => {
+    const result = await callTool(client, 'coverage_delta', { module: ':calculator' });
+
+    expect(result).toMatchObject({
+      task: ':calculator:koverXmlReport',
+      status: 'ok',
+      koverSource: 'project',
+      coverage: {
+        lines: { covered: 4, missed: 4, percent: 50 },
+        branches: { covered: 2, missed: 4, percent: 33.3 },
+      },
+      previous: null,
+      delta: null,
+    });
+  });
+
+  it('ranks the untested class and names its untested method and source file', async () => {
+    const result = await callTool(client, 'find_untested', { module: ':calculator' });
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      totalClasses: 1,
+      classesWithMissedLines: 1,
+      classes: [
+        {
+          className: 'fixture.calculator.Calculator',
+          priority: 'other',
+          sourceFile: 'calculator/src/main/kotlin/fixture/calculator/Calculator.kt',
+          lines: { covered: 4, missed: 4, percent: 50 },
+          untestedMethods: ['clamp'],
+        },
+      ],
+    });
+  });
+
+  it('reports the coverage that a new test adds', async () => {
+    await writeFiles(projectDir, {
+      'calculator/src/test/kotlin/fixture/calculator/CalculatorClampTest.kt': [
+        'package fixture.calculator',
+        '',
+        'import org.junit.jupiter.api.Assertions.assertEquals',
+        'import org.junit.jupiter.api.Test',
+        '',
+        'class CalculatorClampTest {',
+        '    private val calculator = Calculator()',
+        '',
+        '    @Test',
+        '    fun `clamp keeps a value inside the range and pulls others to the nearest bound`() {',
+        '        assertEquals(5, calculator.clamp(5, 0, 10))',
+        '        assertEquals(0, calculator.clamp(-3, 0, 10))',
+        '        assertEquals(10, calculator.clamp(42, 0, 10))',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    });
+
+    const result = await callTool(client, 'coverage_delta', { module: ':calculator' });
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      coverage: {
+        lines: { covered: 8, missed: 0, percent: 100 },
+        branches: { covered: 6, missed: 0, percent: 100 },
+      },
+      previous: { lines: { covered: 4, missed: 4, percent: 50 } },
+      delta: { linePercent: 50, branchPercent: 66.7, coveredLines: 4, coveredBranches: 4 },
+    });
+  });
+
+  it('applies Kover itself to a module without it, and reports that tests must pass first', async () => {
+    const result = await callTool(client, 'coverage_delta', { module: ':text:greeter' });
+
+    expect(result).toMatchObject({
+      task: ':text:greeter:koverXmlReport',
+      status: 'tests_failed',
+      coverage: null,
+    });
+    await expect(
+      stat(path.join(projectDir, 'text', 'greeter', 'build.gradle.kts')),
+    ).resolves.toBeTruthy();
   });
 });

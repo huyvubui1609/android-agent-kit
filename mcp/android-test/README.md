@@ -12,12 +12,16 @@ npm package: `@huyvubui1609/android-test-mcp` (not published yet).
 | Tool               | What it does                                                                                          |
 | ------------------ | ----------------------------------------------------------------------------------------------------- |
 | `list_modules`     | Reads the Gradle settings file. Returns each module's path, directory, kind, and source sets.         |
+| `find_untested`    | Lists the classes of a module that have lines without coverage. View models and use cases come first. |
 | `run_tests`        | Runs a module's unit tests. Returns the status, the counts, and each failure with its message.        |
+| `coverage_delta`   | Returns a module's line and branch coverage, and the change since the previous call.                  |
 | `test_conventions` | Returns a short Android unit-testing guide. Also served as the resource `android-test://conventions`. |
 
-Planned: `find_untested` and `coverage_delta`, both based on Kover reports.
-
 Instrumented tests, UI tests, and ADB are out of scope.
+
+A typical session: the agent reads the conventions, calls `list_modules`, picks a class from
+`find_untested`, records the starting point with `coverage_delta`, writes tests, calls `run_tests`
+until they pass, and calls `coverage_delta` again to see what the tests added.
 
 ### run_tests
 
@@ -43,6 +47,34 @@ module. The result has one of these statuses:
 Stack frames from JUnit, Gradle, and the JDK are left out, so the frames that remain point into the
 project's own code.
 
+### find_untested and coverage_delta
+
+Both tools run the module's unit tests with [Kover](https://github.com/Kotlin/kotlinx-kover) and
+read its XML report. They take `module`, `variant`, and `timeoutSeconds` (default 900) like
+`run_tests`. `find_untested` also takes `limit` (default 20, at most 100).
+
+The task is `:<module>:koverXmlReport<Variant>` for an Android module and `:<module>:koverXmlReport`
+for a JVM module. A module does not have to apply Kover. When it does not, the server repeats the
+build with an init script that applies Kover 0.9.11 to that module, for that build only. No file of
+the project changes. The result says which happened in `koverSource`: `project` or `injected`.
+
+| Status         | Meaning                                                                       |
+| -------------- | ----------------------------------------------------------------------------- |
+| `ok`           | Coverage was measured.                                                        |
+| `tests_failed` | A test failed, so Kover wrote no report. Call `run_tests` to see the failure. |
+| `build_failed` | Gradle failed before the report was written. `buildErrors` has the reason.    |
+| `timed_out`    | Gradle ran longer than the timeout and was stopped.                           |
+| `cancelled`    | The agent cancelled the call.                                                 |
+
+`find_untested` counts nested classes and lambdas in their top-level class, leaves out generated
+classes such as `BuildConfig` and Hilt factories, and ranks the rest: view models first, then use
+cases, then other classes, each group by the number of missed lines. Every entry has the source
+file and the methods that no test reaches.
+
+`coverage_delta` compares with the previous successful call for the same module and variant. It
+keeps that measurement in the module's `build/android-test-mcp/` directory, so the comparison
+survives a restart of the server, and `gradle clean` resets it.
+
 ## Configuration
 
 ```
@@ -66,6 +98,10 @@ Code, and Cursor configuration.
   the settings file declares. The server builds the Gradle task name itself.
 - Running tests executes the project's build scripts and test code, as `./gradlew test` does. Use
   the server only on projects you trust.
+- The server writes one kind of file: the last coverage measurement, in the module's
+  `build/android-test-mcp/` directory. Gradle writes its usual build output.
+- The coverage tools pass the server's own init script to Gradle when a module does not apply
+  Kover. Gradle then downloads the Kover plugin from the Gradle Plugin Portal or Maven Central.
 
 ## Limits
 
@@ -73,8 +109,9 @@ Code, and Cursor configuration.
   paths. It does not find modules that a script adds in a loop.
 - The module kind is a best guess from the build file. Convention plugins can hide it. When the
   guess is wrong, pass `variant` to `run_tests` explicitly.
-- Test results are read from `build/test-results/`. A module that moves its build directory is not
-  supported.
+- Test results and coverage reports are read from the module's `build/` directory. A module that
+  moves its build directory is not supported.
+- Coverage is measured only when every unit test of the module and variant passes.
 
 ## Develop
 

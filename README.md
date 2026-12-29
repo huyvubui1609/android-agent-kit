@@ -10,10 +10,10 @@ Pre-release. Nothing is published to npm yet, so the MCP server is installed fro
 
 ## Tools
 
-| Tool                                                     | Kind       | What it does                                                              |
-| -------------------------------------------------------- | ---------- | ------------------------------------------------------------------------- |
-| [`android-test`](mcp/android-test/README.md)             | MCP server | Runs Android unit tests for an agent and returns the failures as data.    |
-| [`android-unit-test`](skills/android-unit-test/SKILL.md) | Skill      | Teaches an agent how to write Android unit tests and iterate on failures. |
+| Tool                                                     | Kind       | What it does                                                                                |
+| -------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------- |
+| [`android-test`](mcp/android-test/README.md)             | MCP server | Runs Android unit tests and measures coverage for an agent, and returns the result as data. |
+| [`android-unit-test`](skills/android-unit-test/SKILL.md) | Skill      | Teaches an agent how to write Android unit tests and iterate on failures.                   |
 
 The two work together: the skill tells the agent how to write tests, and the MCP server lets it run
 them and read the result. Each also works alone.

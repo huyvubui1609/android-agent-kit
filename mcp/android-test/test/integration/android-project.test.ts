@@ -83,4 +83,42 @@ describe('android-test server on the Android fixture project, with real Gradle',
       "Candidates are: 'testDemoDebugUnitTest', 'testFullDebugUnitTest'.",
     );
   });
+
+  it('applies Kover for one build and finds the untested method of one flavor variant', async () => {
+    const result = await callTool(client, 'find_untested', {
+      module: ':counter',
+      variant: 'demoDebug',
+    });
+
+    expect(result).toMatchObject({
+      task: ':counter:koverXmlReportDemoDebug',
+      status: 'ok',
+      koverSource: 'injected',
+      coverage: { lines: { covered: 6, missed: 1, percent: 85.7 } },
+      classes: [
+        {
+          className: 'fixture.counter.Counter',
+          sourceFile: 'counter/src/main/kotlin/fixture/counter/Counter.kt',
+          untestedMethods: ['reset'],
+        },
+      ],
+    });
+  });
+
+  it('measures the coverage of one flavor variant', async () => {
+    const result = await callTool(client, 'coverage_delta', {
+      module: ':counter',
+      variant: 'demoDebug',
+    });
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      koverSource: 'injected',
+      coverage: {
+        lines: { covered: 6, missed: 1, percent: 85.7 },
+        branches: { covered: 2, missed: 0, percent: 100 },
+      },
+      previous: null,
+    });
+  });
 });

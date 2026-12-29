@@ -30,6 +30,10 @@ Use the `android-test` MCP server when its tools are available. Otherwise use th
 | Run one test class   | `run_tests` with `module` and `tests: "<package>.<Class>"` | `./gradlew :<module>:testDebugUnitTest --tests "<package>.<Class>"` |
 | Run the whole module | `run_tests` with `module` only                             | `./gradlew :<module>:testDebugUnitTest`                             |
 
+With the MCP server, `find_untested` lists the classes of a module that lack coverage, and
+`coverage_delta` measures the module's coverage and the change since its previous call. Call
+`coverage_delta` once before you write tests and once after they pass, and report the change.
+
 A JVM module has no build variants. Its task is `:<module>:test`. A module with product flavors
 needs the full variant, such as `testDemoDebugUnitTest`, which is `variant: "demoDebug"` in
 `run_tests`.
