@@ -47,7 +47,19 @@ export interface TestSummary {
   omittedPrintedExceptions: number;
   /** Distinct test class names seen in the reports. */
   ranClasses: string[];
+  /** What a class selection left out of this summary. Absent when every test case was counted. */
+  leftOut?: LeftOutTests;
 }
+
+export interface LeftOutTests {
+  /** Distinct names of the test classes that were not counted. */
+  classes: string[];
+  /** Number of their test cases that failed. */
+  failed: number;
+}
+
+/** Returns true for a test class whose test cases a summary counts. */
+export type ClassSelector = (className: string) => boolean;
 
 export const MAX_FAILURES = 25;
 export const MAX_SKIPPED_TESTS = 25;
@@ -303,6 +315,7 @@ function addReport(
   xml: string,
   seenClasses: Set<string>,
   seenTraces: Set<string>,
+  leftOut: { classes: Set<string>; failed: number; selectsClass: ClassSelector } | null,
 ): void {
   const document: unknown = parser.parse(xml);
   if (!isNode(document)) {
@@ -317,14 +330,23 @@ function addReport(
     let suiteFailed = false;
     let firstClassName = '';
     for (const testCase of children(suite, 'testcase')) {
+      const className = text(testCase, '@_classname');
+      if (leftOut !== null && !leftOut.selectsClass(className)) {
+        leftOut.classes.add(className);
+        if ('failure' in testCase || 'error' in testCase) {
+          leftOut.failed += 1;
+        }
+        continue;
+      }
       if (firstClassName === '') {
-        firstClassName = text(testCase, '@_classname');
+        firstClassName = className;
       }
       if (addTestCase(summary, testCase, seenClasses)) {
         suiteFailed = true;
       }
     }
-    if (suiteFailed) {
+    // A suite without a counted test case has no printed output to report either.
+    if (suiteFailed || firstClassName === '') {
       continue;
     }
     const suiteClass = text(suite, '@_name') || firstClassName;
@@ -348,24 +370,41 @@ function addReport(
   }
 }
 
-/** Summarizes JUnit XML reports given as text. */
-export function summarizeReports(reports: readonly string[]): TestSummary {
+/**
+ * Summarizes JUnit XML reports given as text.
+ *
+ * @param selectsClass when given, only the test cases of the classes it accepts are counted, and
+ *   `leftOut` describes the rest
+ */
+export function summarizeReports(
+  reports: readonly string[],
+  selectsClass?: ClassSelector,
+): TestSummary {
   const summary = emptySummary();
   const seenClasses = new Set<string>();
   const seenTraces = new Set<string>();
+  const leftOut =
+    selectsClass === undefined ? null : { classes: new Set<string>(), failed: 0, selectsClass };
   for (const report of reports) {
-    addReport(summary, report, seenClasses, seenTraces);
+    addReport(summary, report, seenClasses, seenTraces, leftOut);
   }
   summary.ranClasses = [...seenClasses].sort();
+  if (leftOut !== null) {
+    summary.leftOut = { classes: [...leftOut.classes].sort(), failed: leftOut.failed };
+  }
   return summary;
 }
 
 /**
  * Reads every `*.xml` report in a Gradle test-results directory.
  *
+ * @param selectsClass narrows the summary to the classes it accepts; see `summarizeReports`
  * @returns the summary, or null when the directory is missing or holds no report
  */
-export async function readTestResults(resultsDir: string): Promise<TestSummary | null> {
+export async function readTestResults(
+  resultsDir: string,
+  selectsClass?: ClassSelector,
+): Promise<TestSummary | null> {
   const entries = await readdir(resultsDir, { withFileTypes: true }).catch(() => []);
   const files = entries
     .filter((entry) => entry.isFile() && entry.name.endsWith('.xml'))
@@ -377,7 +416,7 @@ export async function readTestResults(resultsDir: string): Promise<TestSummary |
   const reports = await Promise.all(
     files.map((file) => readFile(path.join(resultsDir, file), 'utf8')),
   );
-  return summarizeReports(reports);
+  return summarizeReports(reports, selectsClass);
 }
 
 /** Removes reports from an earlier test run so XML is evidence for the current run only. */

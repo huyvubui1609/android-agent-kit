@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { UserError } from '../errors.js';
 import {
   extractBuildErrors,
+  extractCandidateVariants,
+  reportsAmbiguousTask,
   reportsFailingTests,
   reportsMissingTask,
   tailOf,
@@ -179,12 +181,25 @@ export async function runKoverReport(
         buildErrors,
       };
     }
+    const isAmbiguous = reportsAmbiguousTask(run.output);
+    const isMissing = reportsMissingTask(run.output);
+    const candidateVariants = isAmbiguous ? extractCandidateVariants(run.output) : [];
+    let detail =
+      'Gradle failed before the coverage report was written. Fix the problems in buildErrors and run again.';
+    if (isAmbiguous) {
+      const example = candidateVariants.length > 0 ? `"${candidateVariants[0]}"` : '"demoDebug"';
+      const list =
+        candidateVariants.length > 0
+          ? ` Candidate variants: ${candidateVariants.map((v) => `"${v}"`).join(', ')}.`
+          : '';
+      detail = `Gradle task ${task} is ambiguous. A module with product flavors needs the full variant, such as ${example}.${list} buildErrors lists the candidates that Gradle found.`;
+    } else if (isMissing) {
+      detail = `Gradle has no task ${task}. Check that the module has unit tests and that the variant name is correct.`;
+    }
     return {
       ...base,
       status: 'build_failed',
-      detail: reportsMissingTask(run.output)
-        ? `Gradle has no task ${task}. A module with product flavors needs the full variant, such as "demoDebug". buildErrors lists the candidates that Gradle found.`
-        : 'Gradle failed before the coverage report was written. Fix the problems in buildErrors and run again.',
+      detail,
       buildErrors,
     };
   }

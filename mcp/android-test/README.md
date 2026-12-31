@@ -33,15 +33,18 @@ first run:
 3. For each class, `run_tests` with `module`, `tests`, and `classUnderTest`.
 4. `run_tests` with `module` only to verify all tests pass and get final `coverage` and `delta`.
 
+Each of these calls starts one Gradle build. The exception is the first coverage call on a module
+that does not apply Kover, which starts two (see [find_untested](#find_untested-and-coverage_delta)).
+
 ### run_tests
 
-| Argument         | Required | Meaning                                                                                         |
-| ---------------- | -------- | ----------------------------------------------------------------------------------------------- |
-| `module`         | yes      | Gradle module path from `list_modules`, such as `:app` or `:feature:login`.                     |
-| `variant`        | no       | Android build variant, such as `debug` or `demoDebug`. Defaults to `debug` for Android.         |
-| `tests`          | no       | Gradle `--tests` filter: a class, a method, or a wildcard such as `com.example.login.*`.        |
-| `classUnderTest` | no       | Class FQN or simple name. On passing runs, returns its full-module coverage in `classCoverage`. |
-| `timeoutSeconds` | no       | Stops Gradle after this many seconds. Defaults to 600. The maximum is 3600.                     |
+| Argument         | Required | Meaning                                                                                                            |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------ |
+| `module`         | yes      | Gradle module path from `list_modules`, such as `:app` or `:feature:login`.                                        |
+| `variant`        | no       | Android build variant, such as `debug` or `demoDebug`. Defaults to `debug` for Android.                            |
+| `tests`          | no       | Gradle `--tests` filter: a class, a method, or a wildcard such as `com.example.login.*`.                           |
+| `classUnderTest` | no       | Class FQN or simple name. Runs every test of the module and returns the coverage of this class in `classCoverage`. |
+| `timeoutSeconds` | no       | Stops Gradle after this many seconds. Defaults to 600. The maximum is 3600.                                        |
 
 The task is `:<module>:test<Variant>UnitTest` for an Android module and `:<module>:test` for a JVM
 module. The result has one of these statuses:
@@ -68,16 +71,34 @@ trace is never duplicated.
 When `tests` is passed, `testFindings` returns the static heuristic checks described under
 `check_tests` for the classes that ran (omitted when empty).
 
-When `status` is `passed`:
+#### Coverage
 
-- With `classUnderTest`, the server runs a full-module Kover report (without `--tests`) and
-  returns `classCoverage` in the same shape as `find_untested`'s `className` entry, reflecting all
-  unit tests in the module.
-- Without `tests` (whole-module run), the server runs Kover, updates the stored baseline, and
-  returns module `coverage` and `delta` (when a prior baseline exists).
-- If Kover cannot run after the tests pass (for example, another test in the module fails),
-  `status` remains `passed` and `coverageNote` explains why coverage was omitted.
-- When tests fail or the build fails, no coverage is measured or returned.
+With `classUnderTest`, and on a whole-module run (no `tests`), the server starts one Gradle
+build: the module's Kover report task, which runs every unit test of the module and writes the
+coverage report. Coverage therefore reflects all unit tests of the module, also when `tests`
+selects only some of them.
+
+- With `classUnderTest`, the counts, `failures`, `skippedTests`, `printedExceptions`, and
+  `testFindings` cover only the test classes that `tests` selects. A passing run returns
+  `classCoverage` in the same shape as `find_untested`'s `className` entry.
+- Without `tests`, a passing run updates the stored baseline and returns module `coverage` and
+  `delta` (when a prior baseline exists).
+- When a selected test fails or the build fails, no coverage is returned.
+- When the selected tests pass and coverage cannot be measured, for example because a test outside
+  the filter fails, `status` remains `passed` and `coverageNote` explains why.
+
+The server narrows the results to `tests` itself when the filter names whole classes: a class
+name, a simple class name, or a wildcard such as `com.example.login.*`. A nested class counts with
+the class that encloses it. Gradle applies a filter that can select single test methods, such as
+`com.example.LoginTest.rejects*`, or a filter that starts with `*` in a module with other test
+classes: the server then starts the test task a second time, with `--tests`.
+
+A call with `classUnderTest` runs every test of the module. In a module whose whole test suite is
+slow, omit `classUnderTest` until the new tests pass. A filtered run without `classUnderTest`
+starts only the test task, with `--tests`, and measures no coverage.
+
+Every call runs the tests again in standard builds because the server clears the test task's results
+directory before starting Gradle (and passes `--rerun-tasks` on filtered runs without coverage).
 
 ### check_tests
 

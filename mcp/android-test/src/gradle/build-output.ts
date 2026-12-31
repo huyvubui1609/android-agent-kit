@@ -17,9 +17,51 @@ export function reportsNoMatchingTests(output: string): boolean {
   return output.includes('No tests found for given includes');
 }
 
-/** True when Gradle reports that the requested task does not exist or is ambiguous. */
+/** True when Gradle reports that the requested task is ambiguous across build variants. */
+export function reportsAmbiguousTask(output: string): boolean {
+  return /is ambiguous in|as it is ambiguous|Candidates are:/i.test(output);
+}
+
+/** True when Gradle reports that the requested task does not exist. */
 export function reportsMissingTask(output: string): boolean {
-  return /Cannot locate tasks that match|Task '[^']+' not found in/.test(output);
+  return (
+    /Cannot locate tasks that match|Task '[^']+' not found in/i.test(output) &&
+    !reportsAmbiguousTask(output)
+  );
+}
+
+/** Extracts candidate task names from Gradle's ambiguous-task message. */
+export function extractTaskCandidates(output: string): string[] {
+  const match = /Candidates are: ([^.]+)\./i.exec(output);
+  if (!match || !match[1]) {
+    return [];
+  }
+  const candidates: string[] = [];
+  for (const m of match[1].matchAll(/'([^']+)'/g)) {
+    if (m[1]) {
+      candidates.push(m[1]);
+    }
+  }
+  return candidates;
+}
+
+/** Extracts build variant names from candidate unit-test or Kover tasks. */
+export function extractCandidateVariants(output: string): string[] {
+  const candidates = extractTaskCandidates(output);
+  const variants: string[] = [];
+  for (const candidate of candidates) {
+    const testMatch = /^test([A-Z][a-zA-Z0-9]*)UnitTest$/.exec(candidate);
+    if (testMatch?.[1]) {
+      variants.push(testMatch[1].charAt(0).toLowerCase() + testMatch[1].slice(1));
+      continue;
+    }
+    const koverMatch = /^koverXmlReport([A-Z][a-zA-Z0-9]*)$/.exec(candidate);
+    if (koverMatch?.[1]) {
+      variants.push(koverMatch[1].charAt(0).toLowerCase() + koverMatch[1].slice(1));
+      continue;
+    }
+  }
+  return [...new Set(variants)];
 }
 
 /** Returns the last `count` non-empty lines of the output, joined with newlines. */
@@ -29,6 +71,11 @@ export function tailOf(output: string, count: number): string {
     .filter((line) => line !== '')
     .slice(-count)
     .join('\n');
+}
+
+/** True for a line in which the Kotlin or the Java compiler reports an error. */
+export function isCompilerError(line: string): boolean {
+  return /^e: /.test(line) || /\.java:\d+: error: /.test(line);
 }
 
 /**
@@ -50,7 +97,7 @@ export function extractBuildErrors(output: string, projectDir: string): string[]
       inWhatWentWrong = false;
     } else if (inWhatWentWrong && line.trim() !== '') {
       errors.push(line.trim());
-    } else if (/^e: /.test(line) || /\.java:\d+: error: /.test(line)) {
+    } else if (isCompilerError(line)) {
       errors.push(line);
     }
   }

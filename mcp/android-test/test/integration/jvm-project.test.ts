@@ -266,6 +266,94 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
         branches: { covered: 2, missed: 0 },
       },
     });
+    // Only the filtered class is reported, although the build ran every test of the module.
+    expect(result.printedExceptions).toBeUndefined();
+    expect(result.testFindings).toBeUndefined();
+  });
+
+  it('repeats a class run with classUnderTest and reports the same tests again', async () => {
+    const result = await callTool(client, 'run_tests', {
+      module: ':calculator',
+      tests: 'CalculatorTest',
+      classUnderTest: 'Calculator',
+    });
+
+    expect(result).toMatchObject({
+      status: 'passed',
+      totals: { tests: 5, passed: 5, failed: 0, skipped: 0 },
+      printedExceptions: [{ className: 'fixture.calculator.CalculatorTest' }],
+      testFindings: [{ kind: 'no_assertion', testName: 'calls add without asserting the result' }],
+      classCoverage: {
+        className: 'fixture.calculator.Calculator',
+        lines: { covered: 5, missed: 0 },
+      },
+    });
+  });
+
+  it('runs one test method with classUnderTest and still returns full-module classCoverage', async () => {
+    const result = await callTool(client, 'run_tests', {
+      module: ':calculator',
+      tests: 'fixture.calculator.CalculatorTest.add returns the sum',
+      classUnderTest: 'fixture.calculator.Calculator',
+    });
+
+    expect(result).toMatchObject({
+      status: 'passed',
+      totals: { tests: 1, passed: 1, failed: 0, skipped: 0 },
+      classCoverage: {
+        className: 'fixture.calculator.Calculator',
+        lines: { covered: 5, missed: 0 },
+      },
+    });
+  });
+
+  it('reports no_tests with classUnderTest when the filter matches nothing', async () => {
+    const result = await callTool(client, 'run_tests', {
+      module: ':calculator',
+      tests: 'fixture.nothing.NothingTest',
+      classUnderTest: 'fixture.calculator.Calculator',
+    });
+
+    expect(result).toMatchObject({ status: 'no_tests' });
+    expect(result.totals).toBeUndefined();
+    expect(result.classCoverage).toBeUndefined();
+  });
+
+  it('reports compiler errors with classUnderTest, as without it', async () => {
+    const brokenTest = 'calculator/src/test/kotlin/fixture/calculator/BrokenCoverageTest.kt';
+    await writeFiles(projectDir, {
+      [brokenTest]: [
+        'package fixture.calculator',
+        '',
+        'import org.junit.jupiter.api.Test',
+        '',
+        'class BrokenCoverageTest {',
+        '    @Test',
+        '    fun `does not compile`() {',
+        '        missingFunction()',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    });
+
+    const result = await callTool(client, 'run_tests', {
+      module: ':calculator',
+      tests: 'fixture.calculator.BrokenCoverageTest',
+      classUnderTest: 'fixture.calculator.Calculator',
+    });
+    await rm(path.join(projectDir, brokenTest));
+
+    expect(result).toMatchObject({ task: ':calculator:test', status: 'build_failed' });
+    expect(result.totals).toBeUndefined();
+    expect(result.classCoverage).toBeUndefined();
+    expect(result.buildErrors).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(
+          /^e: calculator\/src\/test\/kotlin\/fixture\/calculator\/BrokenCoverageTest\.kt:8:9 Unresolved reference/,
+        ),
+      ]),
+    );
   });
 
   it('reports the coverage that a new test adds on whole-module run_tests and coverage_delta', async () => {
@@ -405,5 +493,58 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
     await expect(
       stat(path.join(projectDir, 'text', 'greeter', 'build.gradle.kts')),
     ).resolves.toBeTruthy();
+  });
+
+  it('reports a passing class without coverage when another class of the module fails', async () => {
+    await writeFiles(projectDir, {
+      'text/greeter/src/test/kotlin/fixture/greeter/GreeterPunctuationTest.kt': [
+        'package fixture.greeter',
+        '',
+        'import org.junit.jupiter.api.Assertions.assertEquals',
+        'import org.junit.jupiter.api.Test',
+        '',
+        'class GreeterPunctuationTest {',
+        '    @Test',
+        '    fun `greet ends with an exclamation mark`() {',
+        '        assertEquals("Hello, Ada!", Greeter().greet("Ada"))',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    });
+
+    const result = await callTool(client, 'run_tests', {
+      module: ':text:greeter',
+      tests: 'fixture.greeter.GreeterPunctuationTest',
+      classUnderTest: 'fixture.greeter.Greeter',
+    });
+
+    expect(result).toMatchObject({
+      task: ':text:greeter:test',
+      status: 'passed',
+      totals: { tests: 1, passed: 1, failed: 0, skipped: 0 },
+      coverageNote:
+        'Coverage is measured only when every test of the module passes, and 1 test outside the filter failed. Run the module without tests to see the failures.',
+    });
+    expect(result.failures).toBeUndefined();
+    expect(result.skippedTests).toBeUndefined();
+    expect(result.classCoverage).toBeUndefined();
+  });
+
+  it('reports the failing class of that module with classUnderTest, from the same kind of run', async () => {
+    const result = await callTool(client, 'run_tests', {
+      module: ':text:greeter',
+      tests: 'fixture.greeter.GreeterTest',
+      classUnderTest: 'fixture.greeter.Greeter',
+    });
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      totals: { tests: 3, passed: 1, failed: 1, skipped: 1 },
+      failures: [{ className: 'fixture.greeter.GreeterTest', testName: 'greet shouts the name' }],
+      skippedTests: ['fixture.greeter.GreeterTest.greet supports other languages'],
+    });
+    expect(result.classCoverage).toBeUndefined();
+    expect(result.coverageNote).toBeUndefined();
   });
 });

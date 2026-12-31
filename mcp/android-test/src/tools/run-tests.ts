@@ -2,20 +2,25 @@ import path from 'node:path';
 import { UserError } from '../errors.js';
 import {
   extractBuildErrors,
+  extractCandidateVariants,
+  isCompilerError,
+  reportsAmbiguousTask,
   reportsFailingTests,
   reportsMissingTask,
   reportsNoMatchingTests,
   tailOf,
 } from '../gradle/build-output.js';
-import { runKoverReport } from '../gradle/kover.js';
+import { runKoverReport, type KoverOutcome } from '../gradle/kover.js';
 import { findModule, type ModuleKind } from '../gradle/modules.js';
 import type { GradleRunner } from '../gradle/runner.js';
 import { MODULE_PATH_PATTERN } from '../gradle/settings.js';
+import { classSelection } from '../gradle/test-filter.js';
 import {
   clearTestResults,
   readTestResults,
   type PrintedException,
   type TestFailure,
+  type TestSummary,
   type TestTotals,
 } from '../gradle/test-results.js';
 import {
@@ -94,8 +99,8 @@ export interface RunTestsContext {
   runGradle: GradleRunner;
   signal?: AbortSignal | undefined;
   /**
-   * Shared cache of modules known to lack Kover. When provided, passing runs
-   * measure coverage for `classUnderTest` or for whole-module runs.
+   * Shared cache of modules known to lack Kover. When provided, runs with
+   * `classUnderTest` and whole-module runs measure coverage.
    */
   modulesWithoutKover?: Set<string> | undefined;
 }
@@ -133,14 +138,211 @@ function validate(input: RunTestsInput): void {
   }
 }
 
+/** What one call needs to know about the module and its unit-test task. */
+interface TestRun {
+  context: RunTestsContext;
+  input: RunTestsInput;
+  /** Directory of the module, relative to the project root. */
+  moduleDir: string;
+  task: string;
+  resultsDir: string;
+  timeoutSeconds: number;
+}
+
+function seconds(durationMs: number): number {
+  return Math.round(durationMs / 100) / 10;
+}
+
+function withTail(outputTail: string): { outputTail?: string } {
+  return outputTail === '' ? {} : { outputTail };
+}
+
+/** Turns the test results of a run into a `passed` or `failed` result, without coverage. */
+async function testResult(
+  { context, input, moduleDir, task }: TestRun,
+  summary: TestSummary,
+  durationSeconds: number,
+): Promise<RunTestsResult> {
+  const {
+    totals,
+    failures,
+    omittedFailures,
+    skippedTests,
+    printedExceptions,
+    omittedPrintedExceptions,
+    ranClasses,
+  } = summary;
+  const failed = totals.failed > 0;
+  const staticCheck =
+    input.tests === undefined
+      ? { findings: [], omittedFindings: 0 }
+      : await checkModuleTestFiles(context.projectDir, moduleDir, {
+          classNames: ranClasses.length > 0 ? ranClasses : undefined,
+          filter: input.tests,
+          maxFindings: MAX_RUN_TEST_FINDINGS,
+        });
+
+  return {
+    task,
+    status: failed ? 'failed' : 'passed',
+    detail: failed
+      ? `${totals.failed} of ${totals.tests} tests failed.`
+      : `${totals.passed} of ${totals.tests} tests passed, ${totals.skipped} skipped.`,
+    durationSeconds,
+    totals,
+    ...(failures.length === 0 ? {} : { failures }),
+    ...(omittedFailures === 0 ? {} : { omittedFailures }),
+    ...(skippedTests.length === 0 ? {} : { skippedTests }),
+    ...(printedExceptions.length === 0 ? {} : { printedExceptions }),
+    ...(omittedPrintedExceptions === 0 ? {} : { omittedPrintedExceptions }),
+    ...(staticCheck.findings.length === 0 ? {} : { testFindings: staticCheck.findings }),
+    ...(staticCheck.omittedFindings === 0
+      ? {}
+      : { omittedTestFindings: staticCheck.omittedFindings }),
+  };
+}
+
+/**
+ * Adds to a `passed` result the coverage that the Kover build of the whole module measured, or
+ * the reason why there is none.
+ *
+ * @param failedOutsideFilter failed tests that the filter left out, when their number is known
+ */
+async function addCoverage(
+  result: RunTestsResult,
+  { context, input }: TestRun,
+  outcome: KoverOutcome,
+  failedOutsideFilter?: number,
+): Promise<void> {
+  if (outcome.report === null) {
+    if (outcome.status === 'tests_failed' && input.tests !== undefined) {
+      const count =
+        failedOutsideFilter === undefined || failedOutsideFilter === 0
+          ? 'a test'
+          : failedOutsideFilter === 1
+            ? '1 test'
+            : `${failedOutsideFilter} tests`;
+      result.coverageNote = `Coverage is measured only when every test of the module passes, and ${count} outside the filter failed. Run the module without tests to see the failures.`;
+    } else {
+      result.coverageNote = outcome.detail;
+    }
+  } else if (input.classUnderTest !== undefined) {
+    const analysis = await analyzeReportClasses(
+      context.projectDir,
+      outcome.moduleDir,
+      outcome.report,
+      { className: input.classUnderTest },
+    );
+    const entry = analysis.classes[0];
+    if (entry !== undefined) {
+      result.classCoverage = entry;
+    } else {
+      result.coverageNote = `The coverage report of ${input.module} has no class named "${input.classUnderTest}".`;
+    }
+  } else {
+    const { coverage, delta } = await recordCoverageBaseline(
+      context.projectDir,
+      outcome.moduleDir,
+      outcome.task,
+      outcome.report.lines,
+      outcome.report.branches,
+    );
+    result.coverage = coverage;
+    if (delta !== null) {
+      result.delta = delta;
+    }
+  }
+}
+
+/**
+ * Runs every unit test of the module once, in the Gradle build that also writes the Kover report,
+ * and narrows the test results to the `tests` filter afterwards. Coverage therefore reflects all
+ * tests of the module, and the common call costs one Gradle build.
+ *
+ * @returns the result of the call, or the outcome of the Kover build when that build cannot
+ *   answer the call: it ran no selected test, or the filter may select single test methods, which
+ *   only Gradle can decide. The caller then runs the test task with the filter.
+ */
+async function runWithCoverage(
+  run: TestRun,
+  modulesWithoutKover: Set<string>,
+): Promise<RunTestsResult | KoverOutcome> {
+  const { context, input, task, resultsDir, timeoutSeconds } = run;
+  await clearTestResults(resultsDir);
+  const outcome = await runKoverReport(
+    {
+      projectDir: context.projectDir,
+      runGradle: context.runGradle,
+      signal: context.signal,
+      modulesWithoutKover,
+    },
+    { module: input.module, variant: input.variant, timeoutSeconds },
+  );
+  const { durationSeconds } = outcome;
+
+  if (outcome.status === 'cancelled') {
+    return {
+      task,
+      status: 'cancelled',
+      detail: 'The run was cancelled before Gradle finished.',
+      durationSeconds,
+      ...withTail(outcome.outputTail),
+    };
+  }
+  if (outcome.status === 'timed_out') {
+    return {
+      task,
+      status: 'timed_out',
+      detail: `Gradle did not finish within ${timeoutSeconds} seconds and was stopped. ${
+        input.tests === undefined
+          ? 'Narrow the tests filter or pass a larger timeoutSeconds.'
+          : 'Pass a larger timeoutSeconds, or omit classUnderTest to run only the tests of the filter.'
+      }`,
+      durationSeconds,
+      ...withTail(outcome.outputTail),
+    };
+  }
+
+  const selection = input.tests === undefined ? undefined : classSelection(input.tests);
+  const summary = await readTestResults(resultsDir, selection?.selectsClass);
+  const leftOut = summary?.leftOut;
+  const narrowedExactly =
+    selection === undefined ||
+    leftOut === undefined ||
+    !leftOut.classes.some((className) => selection.maySelectTestIn(className));
+  if (summary !== null && summary.totals.tests > 0 && narrowedExactly) {
+    const result = await testResult(run, summary, durationSeconds);
+    if (result.status === 'passed') {
+      await addCoverage(result, run, outcome, leftOut?.failed);
+    }
+    return result;
+  }
+  if (outcome.buildErrors.some(isCompilerError)) {
+    return {
+      task,
+      status: 'build_failed',
+      detail:
+        'Gradle failed before the tests finished. Fix the problems in buildErrors and run again.',
+      durationSeconds,
+      buildErrors: outcome.buildErrors,
+      ...withTail(outcome.outputTail),
+    };
+  }
+  return outcome;
+}
+
 /**
  * Runs the unit tests of one module and summarizes the outcome.
  *
- * When `modulesWithoutKover` is set and the tests pass:
- * - with `classUnderTest`, runs a full-module Kover report (no `--tests` filter)
- *   so the returned `classCoverage` reflects all tests in the module.
- * - without `tests`, runs a full-module Kover report and returns module
- *   `coverage` and `delta` since the stored baseline (updating the baseline).
+ * With `classUnderTest`, or without `tests`, and when `modulesWithoutKover` is set, the tests run
+ * in the Gradle build of the module's Kover report, which runs every test of the module:
+ * - with `classUnderTest`, a passing run returns `classCoverage`, which reflects all tests in the
+ *   module, and the test results are narrowed to `tests`;
+ * - without `tests`, a passing run returns module `coverage` and `delta` since the stored
+ *   baseline, and updates the baseline.
+ *
+ * Otherwise, and when the Kover build cannot answer the call, the test task runs on its own, with
+ * the `--tests` filter.
  *
  * @throws UserError when the input is invalid or the module does not exist
  */
@@ -153,6 +355,27 @@ export async function runTests(
   const taskName = unitTestTaskName(module.kind, input.variant);
   const task = `${module.path === ':' ? '' : module.path}:${taskName}`;
   const timeoutSeconds = input.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS;
+  const resultsDir = path.join(context.projectDir, module.dir, 'build', 'test-results', taskName);
+  const testRun: TestRun = {
+    context,
+    input,
+    moduleDir: module.dir,
+    task,
+    resultsDir,
+    timeoutSeconds,
+  };
+
+  let koverOutcome: KoverOutcome | undefined;
+  if (
+    context.modulesWithoutKover !== undefined &&
+    (input.classUnderTest !== undefined || input.tests === undefined)
+  ) {
+    const measured = await runWithCoverage(testRun, context.modulesWithoutKover);
+    if (!('report' in measured)) {
+      return measured;
+    }
+    koverOutcome = measured;
+  }
 
   const args = [
     task,
@@ -160,25 +383,22 @@ export async function runTests(
     '--rerun-tasks',
     '--console=plain',
   ];
-  const resultsDir = path.join(context.projectDir, module.dir, 'build', 'test-results', taskName);
   await clearTestResults(resultsDir);
   const run = await context.runGradle(args, {
     timeoutMs: timeoutSeconds * 1000,
     ...(context.signal === undefined ? {} : { signal: context.signal }),
   });
 
-  let totalMs = run.durationMs;
-  const durationOf = () => Math.round(totalMs / 100) / 10;
-  const tail = tailOf(run.output, OUTPUT_TAIL_LINES);
-  const withTail = tail === '' ? {} : { outputTail: tail };
+  const durationSeconds = seconds(run.durationMs + (koverOutcome?.durationSeconds ?? 0) * 1000);
+  const tail = withTail(tailOf(run.output, OUTPUT_TAIL_LINES));
 
   if (run.cancelled) {
     return {
       task,
       status: 'cancelled',
       detail: 'The run was cancelled before Gradle finished.',
-      durationSeconds: durationOf(),
-      ...withTail,
+      durationSeconds,
+      ...tail,
     };
   }
   if (run.timedOut) {
@@ -186,8 +406,8 @@ export async function runTests(
       task,
       status: 'timed_out',
       detail: `Gradle did not finish within ${timeoutSeconds} seconds and was stopped. Narrow the tests filter or pass a larger timeoutSeconds.`,
-      durationSeconds: durationOf(),
-      ...withTail,
+      durationSeconds,
+      ...tail,
     };
   }
 
@@ -195,96 +415,10 @@ export async function runTests(
   if (succeeded || reportsFailingTests(run.output)) {
     const summary = await readTestResults(resultsDir);
     if (summary !== null && summary.totals.tests > 0) {
-      const {
-        totals,
-        failures,
-        omittedFailures,
-        skippedTests,
-        printedExceptions,
-        omittedPrintedExceptions,
-        ranClasses,
-      } = summary;
-      const failed = totals.failed > 0;
-      const staticCheck =
-        input.tests === undefined
-          ? { findings: [], omittedFindings: 0 }
-          : await checkModuleTestFiles(context.projectDir, module.dir, {
-              classNames: ranClasses.length > 0 ? ranClasses : undefined,
-              filter: input.tests,
-              maxFindings: MAX_RUN_TEST_FINDINGS,
-            });
-
-      const result: RunTestsResult = {
-        task,
-        status: failed ? 'failed' : 'passed',
-        detail: failed
-          ? `${totals.failed} of ${totals.tests} tests failed.`
-          : `${totals.passed} of ${totals.tests} tests passed, ${totals.skipped} skipped.`,
-        durationSeconds: durationOf(),
-        totals,
-        ...(failures.length === 0 ? {} : { failures }),
-        ...(omittedFailures === 0 ? {} : { omittedFailures }),
-        ...(skippedTests.length === 0 ? {} : { skippedTests }),
-        ...(printedExceptions.length === 0 ? {} : { printedExceptions }),
-        ...(omittedPrintedExceptions === 0 ? {} : { omittedPrintedExceptions }),
-        ...(staticCheck.findings.length === 0 ? {} : { testFindings: staticCheck.findings }),
-        ...(staticCheck.omittedFindings === 0
-          ? {}
-          : { omittedTestFindings: staticCheck.omittedFindings }),
-      };
-
-      const wantCoverage =
-        !failed &&
-        context.modulesWithoutKover !== undefined &&
-        (input.classUnderTest !== undefined || input.tests === undefined);
-      if (wantCoverage && context.modulesWithoutKover !== undefined) {
-        // Always measure the full module (never with --tests) so class coverage includes all tests.
-        const outcome = await runKoverReport(
-          {
-            projectDir: context.projectDir,
-            runGradle: context.runGradle,
-            signal: context.signal,
-            modulesWithoutKover: context.modulesWithoutKover,
-          },
-          {
-            module: input.module,
-            variant: input.variant,
-            timeoutSeconds,
-          },
-        );
-        totalMs += outcome.durationSeconds * 1000;
-        result.durationSeconds = durationOf();
-
-        if (outcome.report === null) {
-          result.coverageNote = outcome.detail;
-        } else if (input.classUnderTest !== undefined) {
-          const analysis = await analyzeReportClasses(
-            context.projectDir,
-            outcome.moduleDir,
-            outcome.report,
-            { className: input.classUnderTest },
-          );
-          const entry = analysis.classes[0];
-          if (entry !== undefined) {
-            result.classCoverage = entry;
-          } else {
-            result.coverageNote = `The coverage report of ${input.module} has no class named "${input.classUnderTest}".`;
-          }
-        } else {
-          const { coverage, delta } = await recordCoverageBaseline(
-            context.projectDir,
-            outcome.moduleDir,
-            outcome.task,
-            outcome.report.lines,
-            outcome.report.branches,
-          );
-          result.coverage = coverage;
-          if (delta !== null) {
-            result.delta = delta;
-          }
-        }
+      const result = await testResult(testRun, summary, durationSeconds);
+      if (result.status === 'passed' && koverOutcome !== undefined) {
+        await addCoverage(result, testRun, koverOutcome);
       }
-
       return result;
     }
     if (succeeded) {
@@ -293,8 +427,8 @@ export async function runTests(
         status: 'no_tests',
         detail:
           'Gradle finished, but the task produced no test results. The module may have no unit tests.',
-        durationSeconds: durationOf(),
-        ...withTail,
+        durationSeconds,
+        ...tail,
       };
     }
   }
@@ -303,19 +437,32 @@ export async function runTests(
       task,
       status: 'no_tests',
       detail: `No test matched the filter "${input.tests ?? ''}". Check the package and class name.`,
-      durationSeconds: durationOf(),
-      ...withTail,
+      durationSeconds,
+      ...tail,
     };
   }
   const buildErrors = extractBuildErrors(run.output, context.projectDir);
+  const isAmbiguous = reportsAmbiguousTask(run.output);
+  const isMissing = reportsMissingTask(run.output);
+  const candidateVariants = isAmbiguous ? extractCandidateVariants(run.output) : [];
+  let detail =
+    'Gradle failed before the tests finished. Fix the problems in buildErrors and run again.';
+  if (isAmbiguous) {
+    const example = candidateVariants.length > 0 ? `"${candidateVariants[0]}"` : '"demoDebug"';
+    const list =
+      candidateVariants.length > 0
+        ? ` Candidate variants: ${candidateVariants.map((v) => `"${v}"`).join(', ')}.`
+        : '';
+    detail = `Gradle task ${task} is ambiguous. A module with product flavors needs the full variant, such as ${example}.${list} buildErrors lists the candidates that Gradle found.`;
+  } else if (isMissing) {
+    detail = `Gradle has no task ${task}. Check that the module has unit tests and that the variant name is correct.`;
+  }
   return {
     task,
     status: 'build_failed',
-    detail: reportsMissingTask(run.output)
-      ? `Gradle has no task ${task}. A module with product flavors needs the full variant, such as "demoDebug". buildErrors lists the candidates that Gradle found.`
-      : 'Gradle failed before the tests finished. Fix the problems in buildErrors and run again.',
-    durationSeconds: durationOf(),
+    detail,
+    durationSeconds,
     ...(buildErrors.length === 0 ? {} : { buildErrors }),
-    ...withTail,
+    ...tail,
   };
 }

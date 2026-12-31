@@ -274,6 +274,59 @@ ${many}]]></system-err>
     expect(summary.printedExceptions).toEqual([]);
     expect(summary.omittedPrintedExceptions).toBe(0);
   });
+
+  it('counts only the classes that a selector accepts, and says what it left out', async () => {
+    const reports = [await sample('passing-suite.xml'), await sample('failing-suite.xml')];
+
+    const summary = summarizeReports(
+      reports,
+      (className) => className === 'fixture.calculator.CalculatorTest',
+    );
+
+    expect(summary).toEqual({
+      totals: { tests: 3, passed: 3, failed: 0, skipped: 0 },
+      failures: [],
+      omittedFailures: 0,
+      skippedTests: [],
+      printedExceptions: [],
+      omittedPrintedExceptions: 0,
+      ranClasses: ['fixture.calculator.CalculatorTest'],
+      leftOut: { classes: ['fixture.greeter.GreeterTest'], failed: 1 },
+    });
+  });
+
+  it('counts an <error> of a class that the selector left out', () => {
+    const report = suite(
+      '<testcase name="a" classname="com.example.ATest"/>' +
+        '<testcase name="b" classname="com.example.BTest"><error type="java.lang.Error">x</error></testcase>' +
+        '<testcase name="c" classname="com.example.BTest"/>',
+    );
+
+    const summary = summarizeReports([report], (className) => className.endsWith('ATest'));
+
+    expect(summary.totals).toEqual({ tests: 1, passed: 1, failed: 0, skipped: 0 });
+    expect(summary.leftOut).toEqual({ classes: ['com.example.BTest'], failed: 1 });
+  });
+
+  it('does not report the printed exceptions of a class that the selector left out', () => {
+    const trace = [
+      'java.lang.IllegalStateException: logged',
+      '\tat com.example.OtherTest.t(OtherTest.kt:3)',
+    ].join('\n');
+    const other = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.OtherTest">
+  <testcase name="t()" classname="com.example.OtherTest"/>
+  <system-err><![CDATA[${trace}]]></system-err>
+</testsuite>`;
+
+    const all = summarizeReports([other]);
+    const narrowed = summarizeReports([other], () => false);
+
+    expect(all.printedExceptions).toHaveLength(1);
+    expect(narrowed.printedExceptions).toEqual([]);
+    expect(narrowed.totals.tests).toBe(0);
+    expect(narrowed.leftOut).toEqual({ classes: ['com.example.OtherTest'], failed: 0 });
+  });
 });
 
 describe('readTestResults', () => {
@@ -305,6 +358,20 @@ describe('readTestResults', () => {
 
   it('returns null for a directory without reports', async () => {
     expect(await readTestResults(resultsDir)).toBeNull();
+  });
+
+  it('narrows the reports of the directory with a selector', async () => {
+    await writeFiles(resultsDir, {
+      'TEST-a.xml': await sample('passing-suite.xml'),
+      'TEST-b.xml': await sample('failing-suite.xml'),
+    });
+
+    const summary = await readTestResults(resultsDir, (className) =>
+      className.startsWith('fixture.greeter.'),
+    );
+
+    expect(summary?.totals).toEqual({ tests: 3, passed: 1, failed: 1, skipped: 1 });
+    expect(summary?.leftOut).toEqual({ classes: ['fixture.calculator.CalculatorTest'], failed: 0 });
   });
 
   it('returns null for a directory that does not exist', async () => {

@@ -349,3 +349,71 @@ mutant): 0 killed, 2 survived, 1 invalid, 838 compact result characters. The ind
 `AddEditTaskViewModelCreateTest` call took 463.2 s for 11 attempted mutants (42.1 s per mutant):
 4 killed, 4 survived, 3 invalid, 1225 compact result characters, with a cap of 8. The default
 cap of 4 keeps a default call for this module near two minutes.
+
+## 21. Run tests and measure coverage in one Gradle build
+
+Date: 2027-01-01
+
+In development builds of 0.2.0, `run_tests` with `classUnderTest` or for a whole module ran
+Gradle twice: first the test task with `--tests` and `--rerun-tasks`, then the Kover report task
+(`koverXmlReport`) which executed every unit test of the module again. On architecture-samples
+`:app`, this added 38 to 51 seconds per call and reached a median runtime of 132.2 s.
+
+`run_tests` now starts one Gradle build for these calls: the module's Kover report task
+(`runKoverReport`). That task runs all unit tests of the module and generates the Kover XML report.
+The server reads the JUnit XML report directory produced by that same build and narrows the
+results in memory to the requested `tests` filter. Filtered runs without `classUnderTest` continue
+to run only the test task with `--tests` and measure no coverage.
+
+Three alternatives were considered and rejected:
+
+1. Coverage only on request (an extra `find_untested className` call): $N+2$ tool calls become
+   $2N+2$, and that call still runs every test of the module.
+2. One build passing `--tests` directly to the Kover report task: Kover measures coverage only
+   for the filtered tests, so classes with coverage from other test files report covered lines
+   as missed.
+3. Merging a filtered run with stored baseline coverage: Stale when production code or other test
+   files change; branch coverage totals cannot be reliably merged from line-level XML data.
+
+How narrowing stays correct (`src/gradle/test-filter.ts`):
+
+- Class-level matching mirrors Gradle: `*` wildcard matching, simple class name when the filter
+  starts with an uppercase letter, and nested test classes counting with their enclosing class.
+- JUnit XML stores test display names, not method names, so the server does not decide
+  method-level selection from XML alone. If a filter selects single test methods (`Class.method`
+  or a leading wildcard with other test classes present), or matches no class in the results, the
+  server falls back to running the filtered test task (`--tests`, `--rerun-tasks`) while keeping
+  the Kover report of the first build. This fallback costs two builds.
+- Compiler errors are extracted and reported directly from the one build without starting a
+  second build.
+- Failures without test results (e.g. missing tasks, Kover plugin resolution failure) fall back
+  to running the plain test task.
+- When tests outside the filter fail, the run returns `status: 'passed'` with a `coverageNote`
+  explaining that coverage requires every test of the module to pass, naming the count of failing
+  tests outside the filter.
+- Flavor ambiguity handling: ambiguous tasks list candidate variants (e.g., `"demoDebug"`,
+  `"prodDebug"`) without claiming missing tasks are product flavor issues.
+
+Measurements (wall seconds of one `run_tests` call through a long-lived server after `find_untested`,
+with a comment appended to the test file before each call, on Windows 11, 8 cores, 16 GB):
+
+| Project, call                                                                                                | Before (two builds)                                   | After (one build)                                |
+| ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------ |
+| architecture-samples `ee66e15` `:app` debug, tests=`StatisticsUtilsTest`, classUnderTest=`StatisticsUtilsKt` | 160.9, 152.5, 111.8, 170.6, 87.3, 72.0 (median 132.2) | 46.7, 40.1, 29.1, 40.3, 48.2, 32.3 (median 40.2) |
+| architecture-samples, whole module (46 tests)                                                                | 148.2, 121.9, 117.5 (median 121.9)                    | 39.5, 32.0, 43.1 (median 39.5)                   |
+| Android fixture `:counter` demoDebug, class call                                                             | 30.1, 29.7, 25.2 (median 29.7)                        | 15.4, 20.1, 24.7 (median 20.1)                   |
+| JVM fixture `:calculator`, class call                                                                        | 43.0, 25.8, 50.9 (median 43.0)                        | 36.8, 52.0, 28.4 (median 36.8)                   |
+
+Results were identical before and after (4 tests, 7/0 class lines; 46 tests, 290 lines). Output
+size: 584–586 characters after (was 585–587) for class calls, and 377 characters after (was 378)
+for whole-module runs.
+
+Known costs and tradeoffs:
+
+- A call with `classUnderTest` runs all module tests even when the selected test class fails.
+- Method filters with `classUnderTest` require two builds, running the full module first.
+- The coverage path does not pass `--rerun-tasks`; it clears the test task results directory
+  before starting Gradle to preserve incremental compilation.
+- JUnit 4 static nested test classes are counted with their enclosing class.
+- Calling an Android module with product flavors without `variant` can attempt Kover and test
+  tasks before reporting ambiguity candidates.

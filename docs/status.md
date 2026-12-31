@@ -5,7 +5,7 @@
 - Version 0.1.0 is published on npm as `@huyvubui1609/android-test-mcp` and tagged
   `android-test-mcp-v0.1.0`.
 - Version 0.2.0 holds all the work since then.
-- `npm run check` and the real-Gradle integration suite (23 of 23) passed on the 0.2.0 tree, and
+- `npm run check` and the real-Gradle integration suite (30 of 30) passed on the 0.2.0 tree, and
   `npm audit --omit=dev` found no vulnerabilities.
 
 ## What was done
@@ -24,8 +24,9 @@
 - `find_untested` orders classes by missed lines, ranks classes a local unit test cannot reach
   last, leaves out generated code, pages with `offset`, reports lines and branches per class, and
   shows one class in full with `className`.
-- `run_tests` returns class coverage with `classUnderTest` and reports exceptions printed by tests
-  that passed.
+- `run_tests` returns class coverage with `classUnderTest` in a single Gradle build and reports
+  exceptions printed by tests that passed.
+- `run_tests` and `find_untested` explain product-flavor task ambiguity with candidate variants.
 - New tools: `check_tests` (weak-test checks) and `mutation_check` (mutants outside the project
   source tree).
 - `test_conventions` returns only the sections for the libraries a module uses. Tool output is
@@ -54,8 +55,6 @@ method, review, limits, and all run tables.
 
 ## Known problems, open
 
-- `run_tests` with `classUnderTest` runs Gradle twice and took 38 to 51 seconds per call on the
-  measured module.
 - Scratch mutation checks took 26 to 33 seconds per mutant: 3 mutants in 100 seconds and 11 builds
   in 291 seconds. Three of 11 mutants did not compile in one measured call.
 - `mutation_check`, `check_tests`, and `printedExceptions` have never been measured in an agent run.
@@ -70,9 +69,9 @@ method, review, limits, and all run tables.
 
 ## Suggested next steps
 
-1. Make `run_tests` with `classUnderTest` cost one Gradle invocation, or return class coverage only
-   on request, then repeat the measurement against controls. Success: the kit time factor moves
-   toward the control and calls for the workflow do not include an unneeded second build.
+1. Repeat the evaluation measurement against controls with the single-Gradle-run `run_tests`.
+   Success: the kit time factor moves toward the control and calls for the workflow do not include
+   an unneeded second build.
 2. Measure a second, larger repository with several modules and flavors. Now in Android is available
    at `evals/.ws/nia`. Success: agents show fewer module, variant, and class-selection errors.
 3. Measure `mutation_check` in a run with fixed mutants written before the test-writing brief.

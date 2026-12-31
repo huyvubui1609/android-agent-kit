@@ -447,7 +447,9 @@ the three logs had a call to it; every `run_tests` call passed.
 
 In build D, each `run_tests` call with `classUnderTest` took 38 to 51 seconds. The tool ran the
 filtered test task and a full-module Kover report inside the call, so the kit runs spent more time
-inside calls than controls with fewer calls. This cost is not fixed.
+inside calls than controls with fewer calls. In version 0.2.0, this was resolved by running only the
+module's Kover report task and narrowing JUnit XML in memory, cutting median runtime on this module
+from 132.2 s to 40.2 s (see [Decision 21](decisions.md#21-run-tests-and-measure-coverage-in-one-gradle-build)).
 
 ### Text and context
 
@@ -573,6 +575,9 @@ Reported in the comparison and fixed in version 0.2.0:
   not all covered. It now returns `partlyCoveredLines`.
 - `find_untested` reported two missed lines for an interface whose lines were all covered. They
   belonged to the copy of the interface that the Kotlin compiler writes for Java callers.
+- `run_tests` with `classUnderTest` ran Gradle twice (one filtered test run and one full-module Kover
+  report), adding 38 to 51 seconds per call in build C/D. In version 0.2.0, `run_tests` runs one
+  Gradle invocation (the Kover report task) and narrows the JUnit XML to the filter ([Decision 21](decisions.md#21-run-tests-and-measure-coverage-in-one-gradle-build)).
 
 Not fixed:
 
@@ -602,9 +607,6 @@ Reported in the second comparison (on architecture-samples, development build B)
   JUnit 4 and Truth (fixed in build D by module and library detection).
 - `find_untested` returned an empty `missedLines` for some classes without saying why (reported in
   kit 1; fixed in build C by `missedLinesNote` and source-file filtering).
-- `run_tests` with `classUnderTest` runs Gradle twice: one filtered test run and one full-module
-  Kover report. This was added in build C and remains open because it adds 38 to 51 seconds per call
-  on the measured architecture-samples module.
 
 ### The skill
 

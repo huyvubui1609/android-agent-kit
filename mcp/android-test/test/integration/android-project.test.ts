@@ -91,7 +91,31 @@ describe('android-test server on the Android fixture project, with real Gradle',
       task: ':counter:testDemoDebugUnitTest',
       status: 'passed',
       totals: { tests: 2, passed: 2, failed: 0, skipped: 0 },
+      // The same build applied Kover and measured the module.
+      coverage: { lines: { covered: 7, missed: 1, percent: 87.5 } },
     });
+    expect(result.coverageNote).toBeUndefined();
+  });
+
+  it('returns the class coverage of one flavor variant from run_tests with classUnderTest', async () => {
+    const result = await callTool(client, 'run_tests', {
+      module: ':counter',
+      variant: 'demoDebug',
+      tests: 'fixture.counter.CounterTest',
+      classUnderTest: 'fixture.counter.Counter',
+    });
+
+    expect(result).toMatchObject({
+      task: ':counter:testDemoDebugUnitTest',
+      status: 'passed',
+      totals: { tests: 2, passed: 2, failed: 0, skipped: 0 },
+      classCoverage: {
+        className: 'fixture.counter.Counter',
+        sourceFile: 'counter/src/main/kotlin/fixture/counter/Counter.kt',
+        untestedMethods: ['reset'],
+      },
+    });
+    expect(result.coverageNote).toBeUndefined();
   });
 
   it('explains that a flavored module needs a variant, and lists the candidates', async () => {

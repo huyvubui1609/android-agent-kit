@@ -3,6 +3,10 @@ import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   extractBuildErrors,
+  extractCandidateVariants,
+  extractTaskCandidates,
+  isCompilerError,
+  reportsAmbiguousTask,
   reportsFailingTests,
   reportsMissingTask,
   reportsNoMatchingTests,
@@ -111,14 +115,52 @@ describe('output markers', () => {
   });
 });
 
-describe('reportsMissingTask', () => {
-  it('recognizes an ambiguous task and a task that does not exist', () => {
+describe('isCompilerError', () => {
+  it('recognizes Kotlin and Java compiler errors, and nothing else that Gradle prints', () => {
     expect(
-      reportsMissingTask(
-        "Cannot locate tasks that match ':app:testDebugUnitTest' as task 'testDebugUnitTest' is ambiguous in project ':app'.",
-      ),
+      isCompilerError("e: app/src/test/kotlin/LoginTest.kt:12:9 Unresolved reference 'x'."),
     ).toBe(true);
-    expect(reportsMissingTask("Task 'testDebugUnitTest' not found in project ':core'.")).toBe(true);
+    expect(isCompilerError('app/src/test/java/LoginTest.java:7: error: cannot find symbol')).toBe(
+      true,
+    );
+    expect(isCompilerError('w: app/src/test/kotlin/LoginTest.kt:3:1 Unused import.')).toBe(false);
+    expect(isCompilerError("Execution failed for task ':app:koverXmlReportDebug'.")).toBe(false);
+    expect(isCompilerError("Plugin [id: 'org.jetbrains.kotlinx.kover'] was not found.")).toBe(
+      false,
+    );
+  });
+});
+
+describe('reportsAmbiguousTask and reportsMissingTask', () => {
+  it('recognizes an ambiguous task and extracts candidates and variants', () => {
+    const output =
+      "Cannot locate tasks that match ':app:testDebugUnitTest' as task 'testDebugUnitTest' is ambiguous in project ':app'. Candidates are: 'testDemoDebugUnitTest', 'testFullDebugUnitTest'.";
+    expect(reportsAmbiguousTask(output)).toBe(true);
+    expect(reportsMissingTask(output)).toBe(false);
+    expect(extractTaskCandidates(output)).toEqual([
+      'testDemoDebugUnitTest',
+      'testFullDebugUnitTest',
+    ]);
+    expect(extractCandidateVariants(output)).toEqual(['demoDebug', 'fullDebug']);
+  });
+
+  it('recognizes an ambiguous Kover task and extracts variants', () => {
+    const output =
+      "Task 'koverXmlReportDebug' is ambiguous in project ':core:domain'. Candidates are: 'koverXmlReportDemoDebug', 'koverXmlReportProdDebug'.";
+    expect(reportsAmbiguousTask(output)).toBe(true);
+    expect(reportsMissingTask(output)).toBe(false);
+    expect(extractTaskCandidates(output)).toEqual([
+      'koverXmlReportDemoDebug',
+      'koverXmlReportProdDebug',
+    ]);
+    expect(extractCandidateVariants(output)).toEqual(['demoDebug', 'prodDebug']);
+  });
+
+  it('recognizes a task that does not exist', () => {
+    const output = "Task 'testDebugUnitTest' not found in project ':core'.";
+    expect(reportsAmbiguousTask(output)).toBe(false);
+    expect(reportsMissingTask(output)).toBe(true);
+    expect(extractCandidateVariants(output)).toEqual([]);
     expect(reportsMissingTask(COMPILE_FAILURE)).toBe(false);
   });
 });

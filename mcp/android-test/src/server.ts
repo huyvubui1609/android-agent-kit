@@ -48,7 +48,7 @@ export const SERVER_VERSION = manifest.version;
 const INSTRUCTIONS = `Tools for writing and verifying Android unit tests in one Gradle project.
 1. Call list_modules if you do not know the module path, then test_conventions with module once.
 2. Call find_untested to record starting coverage and choose classes.
-3. For each class, write its tests and call run_tests with module, tests, and classUnderTest. Fix failures, printedExceptions, and testFindings, then review classCoverage.
+3. For each class, write its tests and call run_tests with module, tests (the test class), and classUnderTest. Fix failures, printedExceptions, and testFindings, then review classCoverage.
 4. Call run_tests with module only at the end to verify all tests and get final coverage and delta.
 When strong tests are requested or time allows, call mutation_check once per chosen class after tests pass.
 Never weaken or delete an assertion only to make a test pass.`;
@@ -348,7 +348,7 @@ export function createServer(options: ServerOptions): McpServer {
     {
       title: 'Run unit tests',
       description:
-        'Runs unit tests for a module. Reports status, counts, failures, printedExceptions (advisory), and on filtered runs testFindings. On passing runs with classUnderTest, returns its full-module classCoverage; on passing whole-module runs, returns module coverage and delta.',
+        'Runs unit tests for a module. Reports status, counts, failures, printedExceptions (advisory), and on filtered runs testFindings. Passing runs return classCoverage with classUnderTest, or module coverage and delta without tests.',
       inputSchema: {
         module: moduleInput,
         variant: variantInput,
@@ -357,7 +357,7 @@ export function createServer(options: ServerOptions): McpServer {
           .optional()
           .describe('Gradle --tests filter. Omit to run the whole module.'),
         classUnderTest: classNameInput.describe(
-          'Class FQN or simple name. On passing runs, also returns full-module coverage for that class.',
+          'Class FQN or simple name. Runs all module tests in one Kover build, reports those in tests, and returns coverage of this class.',
         ),
         timeoutSeconds: timeoutInput(DEFAULT_TIMEOUT_SECONDS),
       },

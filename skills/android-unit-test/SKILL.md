@@ -34,7 +34,8 @@ With the MCP server, testing N classes that pass on the first run takes **N + 2 
    after the returned candidates. Pick classes in that order, skipping any that need a device or
    cannot be unit-tested (note why).
 2. **Test each class (`run_tests` with `module`, `tests`, and `classUnderTest`).** Write one test
-   class in `src/test/` matching the package, then run only that class.
+   class in `src/test/` matching the package, and pass its fully qualified name in `tests`. The
+   call runs the module's tests in one Gradle build and reports only that class.
    - `build_failed`: fix compiler errors in `buildErrors`.
    - `failed`: read the failure message and stack frame pointing into your test.
    - `no_tests`: check package, class name, and `@Test` import (e.g. `org.junit.jupiter.api.Test`
@@ -43,9 +44,11 @@ With the MCP server, testing N classes that pass on the first run takes **N + 2 
      (missing assertions, constant assertions, swallowed exceptions, reflection/`Unsafe`). Use
      `check_tests` when you want static checks without Gradle.
    - When the class passes, read `classCoverage` (measured across all module tests, not just the
-     filtered test). Add tests for reachable gaps and re-run once. Lines at coroutine suspension
-     points can appear in `partlyCoveredLines` even without a source branch. Branch totals can grow
-     when suspend or previously unexecuted methods run; compare covered branch counts.
+     filtered test). `coverageNote` in its place says why there is none, for example a failing
+     test in another class. Add tests for reachable gaps and re-run once. Lines at coroutine
+     suspension points can appear in `partlyCoveredLines` even without a source branch. Branch
+     totals can grow when suspend or previously unexecuted methods run; compare covered branch
+     counts.
 3. **Strengthen when requested or time allows (`mutation_check`).** After the class passes, call
    `mutation_check` with `module`, `tests`, and `classUnderTest`; keep the default low. Add a
    surviving mutant's missing assertion, or report it as an equivalent or nonfatal mutant. This is
