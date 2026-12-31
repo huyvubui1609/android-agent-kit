@@ -7,19 +7,33 @@ import type {
   ServerRequest,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { CONVENTIONS_URI, readConventions } from './conventions.js';
+import { CONVENTIONS_URI, readConventions, readConventionsForModule } from './conventions.js';
 import { UserError } from './errors.js';
 import { DEFAULT_COVERAGE_TIMEOUT_SECONDS, type KoverContext } from './gradle/kover.js';
 import { listModules } from './gradle/modules.js';
 import { createWrapperRunner, serialize, type GradleRunner } from './gradle/runner.js';
+import { checkTests } from './tools/check-tests.js';
 import { coverageDelta } from './tools/coverage-delta.js';
-import { DEFAULT_LIMIT, findUntested, MAX_LIMIT } from './tools/find-untested.js';
 import {
+  DEFAULT_LIMIT,
+  DEFAULT_OFFSET,
+  findUntested,
+  MAX_LIMIT,
+  MAX_OFFSET,
+} from './tools/find-untested.js';
+import {
+  CLASS_NAME_PATTERN,
   DEFAULT_TIMEOUT_SECONDS,
   MAX_TIMEOUT_SECONDS,
   runTests,
   unitTestTaskName,
 } from './tools/run-tests.js';
+import {
+  DEFAULT_MUTATION_CAP,
+  DEFAULT_MUTATION_TIMEOUT_SECONDS,
+  MAX_MUTATION_CAP,
+  mutationCheck,
+} from './tools/mutation-check.js';
 
 interface PackageManifest {
   version: string;
@@ -32,11 +46,11 @@ export const SERVER_NAME = 'android-test';
 export const SERVER_VERSION = manifest.version;
 
 const INSTRUCTIONS = `Tools for writing and verifying Android unit tests in one Gradle project.
-1. Call test_conventions once before you write tests.
-2. Call list_modules to get the module paths.
-3. Call find_untested to choose what to test, and coverage_delta once to record the starting coverage.
-4. After you write or change a test, call run_tests with the module and a tests filter for the class you changed. Read the failures, fix the test or report a bug in the code under test, and run again.
-5. When the tests pass, call coverage_delta again to see what the new tests added.
+1. Call list_modules if you do not know the module path, then test_conventions with module once.
+2. Call find_untested to record starting coverage and choose classes.
+3. For each class, write its tests and call run_tests with module, tests, and classUnderTest. Fix failures, printedExceptions, and testFindings, then review classCoverage.
+4. Call run_tests with module only at the end to verify all tests and get final coverage and delta.
+When strong tests are requested or time allows, call mutation_check once per chosen class after tests pass.
 Never weaken or delete an assertion only to make a test pass.`;
 
 const PROGRESS_INTERVAL_MS = 10_000;
@@ -52,16 +66,18 @@ export interface ServerOptions {
 
 type ToolExtra = RequestHandlerExtra<ServerRequest, ServerNotification>;
 
-const moduleInput = z
-  .string()
-  .describe('Gradle module path from list_modules, such as ":app" or ":feature:login".');
+const moduleInput = z.string().describe('Gradle module path, e.g. ":app".');
 
 const variantInput = z
   .string()
   .optional()
-  .describe(
-    'Android build variant, such as "debug" or "demoDebug". Defaults to "debug" for Android modules. Leave it out for JVM modules.',
-  );
+  .describe('Android variant, e.g. "demoDebug". Defaults to "debug".');
+
+const classNameInput = z
+  .string()
+  .regex(CLASS_NAME_PATTERN, 'Letters, digits, dots, `_`, and `$` only.')
+  .max(300)
+  .optional();
 
 function timeoutInput(defaultSeconds: number) {
   return z
@@ -70,30 +86,57 @@ function timeoutInput(defaultSeconds: number) {
     .min(10)
     .max(MAX_TIMEOUT_SECONDS)
     .optional()
-    .describe(`Stops Gradle after this many seconds. Defaults to ${defaultSeconds}.`);
+    .describe(`Timeout in seconds (default ${defaultSeconds}).`);
 }
 
 const moduleSchema = z.object({
-  path: z.string().describe('Gradle project path, such as ":app". Pass it to run_tests.'),
-  dir: z.string().describe('Directory relative to the project root.'),
-  buildFile: z.string().nullable(),
-  kind: z
-    .enum(['android', 'jvm', 'unknown'])
-    .describe('Best guess from the build file. Convention plugins can hide the real kind.'),
-  sourceSets: z
-    .array(z.string())
-    .describe('Directories under src/, such as main, test, androidTest.'),
-  unitTestTask: z.string().describe('Task that run_tests starts when no variant is given.'),
+  path: z.string(),
+  dir: z.string(),
+  buildFile: z.string().optional(),
+  kind: z.enum(['android', 'jvm', 'unknown']),
+  sourceSets: z.array(z.string()),
+  unitTestTask: z.string(),
 });
 
 const listModulesOutput = {
-  rootProjectName: z.string().nullable(),
+  rootProjectName: z.string().optional(),
   settingsFile: z.string(),
   modules: z.array(moduleSchema),
-  skipped: z
-    .array(z.object({ path: z.string(), reason: z.string() }))
-    .describe('Modules named in the settings file that cannot be used.'),
+  skipped: z.array(z.object({ path: z.string(), reason: z.string() })).optional(),
 };
+
+const testFindingSchema = z.object({
+  kind: z.enum(['no_assertion', 'reflection', 'swallowed_exception', 'constant_assertion']),
+  file: z.string(),
+  line: z.number(),
+  testName: z.string().optional(),
+  message: z.string(),
+});
+
+const counterSchema = z.object({ covered: z.number(), missed: z.number() });
+const percentCounterSchema = counterSchema.extend({ percent: z.number().nullable() });
+const coverageSchema = z.object({ lines: percentCounterSchema, branches: percentCounterSchema });
+const deltaSchema = z.object({
+  linePercent: z.number().nullable(),
+  branchPercent: z.number().nullable(),
+  coveredLines: z.number(),
+  coveredBranches: z.number(),
+});
+
+const untestedClassSchema = z.object({
+  className: z.string(),
+  kind: z.enum(['viewmodel', 'usecase', 'ui']).optional(),
+  sourceFile: z.string().optional(),
+  testFile: z.string().optional(),
+  otherTestFiles: z.array(z.string()).optional(),
+  lines: counterSchema,
+  branches: counterSchema.optional(),
+  untestedMethods: z.array(z.string()).optional(),
+  missedLines: z.string().optional(),
+  partlyCoveredLines: z.string().optional(),
+  missedLinesNote: z.string().optional(),
+  unreachableReason: z.string().optional(),
+});
 
 const runTestsOutput = {
   task: z.string(),
@@ -102,96 +145,107 @@ const runTestsOutput = {
   durationSeconds: z.number(),
   totals: z
     .object({ tests: z.number(), passed: z.number(), failed: z.number(), skipped: z.number() })
-    .nullable(),
-  failures: z.array(
-    z.object({
-      className: z.string(),
-      testName: z.string(),
-      type: z.string().nullable(),
-      message: z.string(),
-      stack: z.array(z.string()),
-    }),
-  ),
-  omittedFailures: z.number(),
-  skippedTests: z.array(z.string()).describe('Skipped tests as `Class.test name`.'),
-  buildErrors: z.array(z.string()),
-  outputTail: z.string(),
+    .optional(),
+  failures: z
+    .array(
+      z.object({
+        className: z.string(),
+        testName: z.string(),
+        type: z.string().nullable(),
+        message: z.string(),
+        stack: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  omittedFailures: z.number().optional(),
+  skippedTests: z.array(z.string()).optional(),
+  printedExceptions: z
+    .array(
+      z.object({
+        className: z.string(),
+        stream: z.enum(['system-out', 'system-err']),
+        type: z.string(),
+        message: z.string(),
+        stack: z.array(z.string()),
+        causes: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  omittedPrintedExceptions: z.number().optional(),
+  testFindings: z.array(testFindingSchema).optional(),
+  omittedTestFindings: z.number().optional(),
+  classCoverage: untestedClassSchema.optional(),
+  coverage: coverageSchema.optional(),
+  delta: deltaSchema.optional(),
+  coverageNote: z.string().optional(),
+  buildErrors: z.array(z.string()).optional(),
+  outputTail: z.string().optional(),
 };
 
-const counterSchema = z.object({
-  covered: z.number(),
-  missed: z.number(),
-  percent: z
-    .number()
-    .nullable()
-    .describe('Covered share in percent. Null when nothing can be covered.'),
-});
-
-const coverageSchema = z.object({ lines: counterSchema, branches: counterSchema });
+const checkTestsOutput = {
+  module: z.string(),
+  filesChecked: z.number(),
+  omittedFiles: z.number().optional(),
+  findings: z.array(testFindingSchema).optional(),
+  omittedFindings: z.number().optional(),
+};
 
 const koverOutput = {
   task: z.string(),
   status: z.enum(['ok', 'tests_failed', 'build_failed', 'timed_out', 'cancelled']),
-  detail: z.string(),
+  detail: z.string().optional(),
   durationSeconds: z.number(),
-  koverSource: z
-    .enum(['project', 'injected'])
-    .nullable()
-    .describe(
-      '"project" when the module applies Kover itself, "injected" when the server applied it for this build only.',
-    ),
-  buildErrors: z.array(z.string()),
-  outputTail: z.string(),
+  koverSource: z.enum(['project', 'injected']).optional(),
+  buildErrors: z.array(z.string()).optional(),
+  outputTail: z.string().optional(),
 };
 
 const coverageDeltaOutput = {
   ...koverOutput,
-  coverage: coverageSchema.nullable(),
-  previous: coverageSchema
-    .extend({ measuredAt: z.string() })
-    .nullable()
-    .describe('The previous successful measurement of the same task. Null on the first call.'),
-  delta: z
-    .object({
-      linePercent: z.number().nullable().describe('Change in percentage points.'),
-      branchPercent: z.number().nullable().describe('Change in percentage points.'),
-      coveredLines: z.number(),
-      coveredBranches: z.number(),
-    })
-    .nullable(),
+  coverage: coverageSchema.optional(),
+  previous: coverageSchema.extend({ measuredAt: z.string() }).optional(),
+  delta: deltaSchema.optional(),
 };
 
 const findUntestedOutput = {
   ...koverOutput,
-  coverage: coverageSchema.nullable().describe('Coverage of the whole module.'),
-  totalClasses: z.number().describe('Classes in the report, without generated classes.'),
+  coverage: coverageSchema.optional(),
+  totalClasses: z.number(),
   classesWithMissedLines: z.number(),
-  classes: z.array(
+  omittedGenerated: z.number().optional(),
+  omittedDiModules: z.number().optional(),
+  classes: z.array(untestedClassSchema),
+  offset: z.number(),
+  nextOffset: z.number().optional(),
+};
+
+const mutationCheckOutput = {
+  task: z.string(),
+  status: z.enum(['passed', 'timed_out', 'cancelled', 'no_tests', 'failed', 'build_failed']),
+  detail: z.string(),
+  durationSeconds: z.number(),
+  candidateCount: z.number(),
+  chosenCount: z.number(),
+  selection: z.string(),
+  killed: z.number(),
+  survived: z.number(),
+  invalid: z.number(),
+  survivors: z.array(
     z.object({
-      className: z.string(),
-      priority: z
-        .enum(['viewmodel', 'usecase', 'other', 'ui'])
-        .describe('ui marks activities, fragments, and Compose files. They are listed last.'),
-      sourceFile: z.string().nullable().describe('Relative to the project root.'),
-      lines: counterSchema,
-      branches: counterSchema,
-      testFile: z
-        .string()
-        .nullable()
-        .describe('The existing test file <Class>Test, or null when the class has none.'),
-      untestedMethods: z
-        .array(z.string())
-        .describe('Methods in which no line is covered. They can be private.'),
-      missedLines: z
-        .string()
-        .describe('Lines of the source file without coverage, as ranges such as `13-16, 40`.'),
+      file: z.string(),
+      line: z.number(),
+      original: z.string(),
+      mutated: z.string(),
+      status: z.enum(['killed', 'survived', 'invalid']),
+      reason: z.string().optional(),
     }),
   ),
+  buildErrors: z.array(z.string()).optional(),
 };
 
 function structured(result: object): CallToolResult {
   return {
-    content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+    content: [{ type: 'text', text: JSON.stringify(result) }],
     structuredContent: { ...result },
   };
 }
@@ -257,6 +311,7 @@ export function createServer(options: ServerOptions): McpServer {
     signal: extra.signal,
     modulesWithoutKover,
   });
+  let mutationRunning = false;
 
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
@@ -268,7 +323,7 @@ export function createServer(options: ServerOptions): McpServer {
     {
       title: 'List Gradle modules',
       description:
-        "Lists the modules of the Gradle project from its settings file, with each module's directory, kind (android or jvm), source sets, and unit-test task. Call it first to get the module path that the other tools need.",
+        'Lists Gradle modules from settings.gradle(.kts) with path, dir, kind, sourceSets, and default unitTestTask.',
       outputSchema: listModulesOutput,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -276,11 +331,14 @@ export function createServer(options: ServerOptions): McpServer {
       reportUserErrors(async () => {
         const project = await listModules(projectDir);
         return structured({
-          ...project,
-          modules: project.modules.map((module) => ({
+          ...(project.rootProjectName === null ? {} : { rootProjectName: project.rootProjectName }),
+          settingsFile: project.settingsFile,
+          modules: project.modules.map(({ buildFile, ...module }) => ({
             ...module,
+            ...(buildFile === null ? {} : { buildFile }),
             unitTestTask: `${module.path === ':' ? '' : module.path}:${unitTestTaskName(module.kind, undefined)}`,
           })),
+          ...(project.skipped.length === 0 ? {} : { skipped: project.skipped }),
         });
       }),
   );
@@ -290,16 +348,17 @@ export function createServer(options: ServerOptions): McpServer {
     {
       title: 'Run unit tests',
       description:
-        'Runs the local unit tests of one module with Gradle and returns a summary: status, counts, and for each failed test its message and the stack frames from your code. When the code does not compile, status is build_failed and buildErrors holds the compiler errors. Runs can take minutes, because Gradle compiles the module first.',
+        'Runs unit tests for a module. Reports status, counts, failures, printedExceptions (advisory), and on filtered runs testFindings. On passing runs with classUnderTest, returns its full-module classCoverage; on passing whole-module runs, returns module coverage and delta.',
       inputSchema: {
         module: moduleInput,
         variant: variantInput,
         tests: z
           .string()
           .optional()
-          .describe(
-            'Gradle --tests filter: a class ("com.example.LoginViewModelTest"), a method ("com.example.LoginViewModelTest.emits an error"), or a wildcard ("com.example.login.*"). Leave it out to run every test in the module.',
-          ),
+          .describe('Gradle --tests filter. Omit to run the whole module.'),
+        classUnderTest: classNameInput.describe(
+          'Class FQN or simple name. On passing runs, also returns full-module coverage for that class.',
+        ),
         timeoutSeconds: timeoutInput(DEFAULT_TIMEOUT_SECONDS),
       },
       outputSchema: runTestsOutput,
@@ -307,8 +366,26 @@ export function createServer(options: ServerOptions): McpServer {
     },
     (input, extra) =>
       reportUserErrors(() =>
-        withProgress(extra, () => runTests({ projectDir, runGradle, signal: extra.signal }, input)),
+        withProgress(extra, () =>
+          runTests({ projectDir, runGradle, signal: extra.signal, modulesWithoutKover }, input),
+        ),
       ),
+  );
+
+  server.registerTool(
+    'check_tests',
+    {
+      title: 'Check unit test sources',
+      description:
+        'Static checks on src/test* sources without running Gradle: no_assertion, reflection, swallowed_exception, constant_assertion.',
+      inputSchema: {
+        module: moduleInput,
+        tests: z.string().optional().describe('Optional Gradle-style filter.'),
+      },
+      outputSchema: checkTestsOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (input) => reportUserErrors(async () => structured(await checkTests(projectDir, input))),
   );
 
   server.registerTool(
@@ -316,7 +393,7 @@ export function createServer(options: ServerOptions): McpServer {
     {
       title: 'Find untested classes',
       description:
-        'Runs the unit tests of one module with Kover and lists the classes that have lines without coverage. View models come first, then use cases, then other classes, and user-interface classes last; within a group, the class with the most missed lines comes first. Each entry has the source file, the existing test file if there is one, the methods that no test reaches, and the line numbers without coverage. If the module does not apply Kover, the server applies it for this build only, without changing a file.',
+        'Runs Kover and lists classes with missed lines, leaving out generated and @Module classes. Classes that need an Android runtime and have no test runtime/mock support rank last. Use offset to page after the list. Kover branch totals can grow when suspend or previously unexecuted methods run; compare covered branch counts.',
       inputSchema: {
         module: moduleInput,
         variant: variantInput,
@@ -326,7 +403,17 @@ export function createServer(options: ServerOptions): McpServer {
           .min(1)
           .max(MAX_LIMIT)
           .optional()
-          .describe(`Largest number of classes to return. Defaults to ${DEFAULT_LIMIT}.`),
+          .describe(`Max classes (default ${DEFAULT_LIMIT}).`),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .max(MAX_OFFSET)
+          .optional()
+          .describe(`First candidate offset (default ${DEFAULT_OFFSET}).`),
+        className: classNameInput.describe(
+          'Return only this class (FQN or simple name) with all line ranges.',
+        ),
         timeoutSeconds: timeoutInput(DEFAULT_COVERAGE_TIMEOUT_SECONDS),
       },
       outputSchema: findUntestedOutput,
@@ -341,7 +428,7 @@ export function createServer(options: ServerOptions): McpServer {
     {
       title: 'Measure coverage and its change',
       description:
-        'Runs the unit tests of one module with Kover and returns its line and branch coverage, plus the change since the previous successful call for the same module and variant. Call it once before you write tests and again after they pass. Every test of the module must pass for coverage to be measured.',
+        'Runs Kover and returns module line/branch coverage and delta since the previous measurement.',
       inputSchema: {
         module: moduleInput,
         variant: variantInput,
@@ -355,14 +442,74 @@ export function createServer(options: ServerOptions): McpServer {
   );
 
   server.registerTool(
+    'mutation_check',
+    {
+      title: 'Check tests with source mutants',
+      description:
+        'Decides Kotlin/Java mutants from JUnit XML: failures kill, passes survive, compile/build failures stop or are invalid.',
+      inputSchema: {
+        module: moduleInput,
+        variant: variantInput,
+        classUnderTest: z
+          .string()
+          .regex(CLASS_NAME_PATTERN, 'Letters, digits, dots, `_`, and `$` only.')
+          .max(300),
+        tests: z
+          .string()
+          .min(1)
+          .max(500)
+          .describe('Gradle test filter for the test class or classes.'),
+        cap: z
+          .number()
+          .int()
+          .min(1)
+          .max(MAX_MUTATION_CAP)
+          .optional()
+          .describe(
+            `Maximum mutants to get a killed/survived result (default ${DEFAULT_MUTATION_CAP}).`,
+          ),
+        timeoutSeconds: timeoutInput(DEFAULT_MUTATION_TIMEOUT_SECONDS),
+      },
+      outputSchema: mutationCheckOutput,
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+    },
+    (input, extra) =>
+      reportUserErrors(() =>
+        withProgress(extra, async () => {
+          return mutationCheck(
+            {
+              projectDir,
+              runGradle,
+              signal: extra.signal,
+              isRunning: () => mutationRunning,
+              begin: () => {
+                mutationRunning = true;
+              },
+              end: () => {
+                mutationRunning = false;
+              },
+            },
+            input,
+          );
+        }),
+      ),
+  );
+
+  server.registerTool(
     'test_conventions',
     {
       title: 'Android unit test conventions',
       description:
-        'Returns a short guide to writing Android unit tests: JUnit 5, MockK, Turbine, coroutine test dispatchers, and naming. Read it once before you write tests.',
+        'Returns the unit-testing guide. Pass module to detect its test libraries and return only relevant sections.',
+      inputSchema: {
+        module: moduleInput.optional(),
+      },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async () => ({ content: [{ type: 'text', text: await readConventions() }] }),
+    (input) =>
+      reportUserErrors(async () => ({
+        content: [{ type: 'text', text: await readConventionsForModule(projectDir, input.module) }],
+      })),
   );
 
   server.registerResource(
@@ -370,7 +517,7 @@ export function createServer(options: ServerOptions): McpServer {
     CONVENTIONS_URI,
     {
       title: 'Android unit test conventions',
-      description: 'The guide that the test_conventions tool returns, as a resource.',
+      description: 'The full guide returned by test_conventions.',
       mimeType: 'text/markdown',
     },
     async (uri) => ({

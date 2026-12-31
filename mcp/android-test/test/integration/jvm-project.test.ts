@@ -1,9 +1,12 @@
-import { rm, stat } from 'node:fs/promises';
+import { readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { copyFixture, removeTempDir, writeFiles } from '../helpers/temp-project.js';
 import { callTool, startServer } from './helpers.js';
+const execFileAsync = promisify(execFile);
 
 describe('android-test server on the JVM fixture project, with real Gradle', () => {
   let projectDir: string;
@@ -11,6 +14,23 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
 
   beforeAll(async () => {
     projectDir = await copyFixture('jvm-project');
+    await execFileAsync('git', ['-C', projectDir, 'init'], { windowsHide: true });
+    await execFileAsync('git', ['-C', projectDir, 'add', '.'], { windowsHide: true });
+    await execFileAsync(
+      'git',
+      [
+        '-C',
+        projectDir,
+        '-c',
+        'user.name=Integration',
+        '-c',
+        'user.email=integration@example.invalid',
+        'commit',
+        '-m',
+        'baseline',
+      ],
+      { windowsHide: true },
+    );
     client = await startServer(projectDir);
   });
 
@@ -31,15 +51,55 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
     });
   });
 
-  it('runs a module whose tests all pass', async () => {
+  it('runs a module whose tests all pass and reports printed exceptions without testFindings', async () => {
     const result = await callTool(client, 'run_tests', { module: ':calculator' });
 
     expect(result).toMatchObject({
       task: ':calculator:test',
       status: 'passed',
-      totals: { tests: 3, passed: 3, failed: 0, skipped: 0 },
-      failures: [],
-      buildErrors: [],
+      totals: { tests: 6, passed: 6, failed: 0, skipped: 0 },
+      printedExceptions: [
+        {
+          className: 'fixture.calculator.CalculatorTest',
+          stream: 'system-err',
+          type: 'java.lang.IllegalArgumentException',
+          message: 'divisor must not be zero',
+        },
+      ],
+      coverage: {
+        lines: { covered: 4, missed: 5, percent: 44.4 },
+        branches: { covered: 2, missed: 4, percent: 33.3 },
+      },
+    });
+    expect(result.failures).toBeUndefined();
+    expect(result.testFindings).toBeUndefined();
+    expect(result.buildErrors).toBeUndefined();
+  });
+
+  it('reports both printedExceptions and testFindings when run_tests uses a filter', async () => {
+    const result = await callTool(client, 'run_tests', {
+      module: ':calculator',
+      tests: 'fixture.calculator.CalculatorTest',
+    });
+
+    expect(result).toMatchObject({
+      status: 'passed',
+      totals: { tests: 5, passed: 5, failed: 0, skipped: 0 },
+      printedExceptions: [
+        {
+          className: 'fixture.calculator.CalculatorTest',
+          stream: 'system-err',
+          type: 'java.lang.IllegalArgumentException',
+          message: 'divisor must not be zero',
+        },
+      ],
+      testFindings: [
+        {
+          kind: 'no_assertion',
+          file: 'calculator/src/test/kotlin/fixture/calculator/CalculatorTest.kt',
+          testName: 'calls add without asserting the result',
+        },
+      ],
     });
   });
 
@@ -81,7 +141,8 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
       tests: 'fixture.nothing.*',
     });
 
-    expect(result).toMatchObject({ status: 'no_tests', totals: null });
+    expect(result).toMatchObject({ status: 'no_tests' });
+    expect(result.totals).toBeUndefined();
   });
 
   it('does not treat a filter as shell syntax', async () => {
@@ -115,7 +176,9 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
     const result = await callTool(client, 'run_tests', { module: ':calculator' });
     await rm(path.join(projectDir, brokenTest));
 
-    expect(result).toMatchObject({ status: 'build_failed', totals: null, failures: [] });
+    expect(result).toMatchObject({ status: 'build_failed' });
+    expect(result.totals).toBeUndefined();
+    expect(result.failures).toBeUndefined();
     expect(result.buildErrors).toEqual(
       expect.arrayContaining([
         expect.stringMatching(
@@ -133,11 +196,11 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
       status: 'ok',
       koverSource: 'project',
       coverage: {
-        lines: { covered: 4, missed: 4, percent: 50 },
+        lines: { covered: 4, missed: 5, percent: 44.4 },
         branches: { covered: 2, missed: 4, percent: 33.3 },
       },
-      previous: null,
-      delta: null,
+      // Earlier whole-module run_tests seeded the baseline at 4/8 lines.
+      delta: { linePercent: 0, branchPercent: 0, coveredLines: 0, coveredBranches: 0 },
     });
   });
 
@@ -146,21 +209,24 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
 
     expect(result).toMatchObject({
       status: 'ok',
-      totalClasses: 1,
-      classesWithMissedLines: 1,
+      totalClasses: 2,
+      classesWithMissedLines: 2,
       classes: [
         {
+          className: 'fixture.calculator.CalculatorBounds',
+          sourceFile: 'calculator/src/main/kotlin/fixture/calculator/CalculatorBounds.kt',
+          lines: { covered: 0, missed: 4 },
+        },
+        {
           className: 'fixture.calculator.Calculator',
-          priority: 'other',
           sourceFile: 'calculator/src/main/kotlin/fixture/calculator/Calculator.kt',
-          lines: { covered: 4, missed: 4, percent: 50 },
-          untestedMethods: ['clamp'],
+          lines: { covered: 4, missed: 1 },
         },
       ],
     });
   });
 
-  it('reports the coverage that a new test adds', async () => {
+  it('returns full-module classCoverage on filtered run_tests with classUnderTest, not only the filtered test', async () => {
     await writeFiles(projectDir, {
       'calculator/src/test/kotlin/fixture/calculator/CalculatorClampTest.kt': [
         'package fixture.calculator',
@@ -182,17 +248,150 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
       ].join('\n'),
     });
 
+    // CalculatorTest covers 4 lines (add/subtract/divide); CalculatorClampTest covers the other 4 (clamp).
+    // If coverage counted only the filtered test, covered would be 4 instead of 8.
+    const result = await callTool(client, 'run_tests', {
+      module: ':calculator',
+      tests: 'fixture.calculator.CalculatorClampTest',
+      classUnderTest: 'fixture.calculator.Calculator',
+    });
+
+    expect(result).toMatchObject({
+      status: 'passed',
+      totals: { tests: 1, passed: 1, failed: 0, skipped: 0 },
+      classCoverage: {
+        className: 'fixture.calculator.Calculator',
+        sourceFile: 'calculator/src/main/kotlin/fixture/calculator/Calculator.kt',
+        lines: { covered: 5, missed: 0 },
+        branches: { covered: 2, missed: 0 },
+      },
+    });
+  });
+
+  it('reports the coverage that a new test adds on whole-module run_tests and coverage_delta', async () => {
     const result = await callTool(client, 'coverage_delta', { module: ':calculator' });
 
     expect(result).toMatchObject({
       status: 'ok',
       coverage: {
-        lines: { covered: 8, missed: 0, percent: 100 },
+        lines: { covered: 9, missed: 0, percent: 100 },
         branches: { covered: 6, missed: 0, percent: 100 },
       },
-      previous: { lines: { covered: 4, missed: 4, percent: 50 } },
-      delta: { linePercent: 50, branchPercent: 66.7, coveredLines: 4, coveredBranches: 4 },
+      previous: { lines: { covered: 4, missed: 5, percent: 44.4 } },
+      delta: { linePercent: 55.6, branchPercent: 66.7, coveredLines: 5, coveredBranches: 4 },
     });
+  });
+
+  it('runs killed, survived, and invalid mutants without leaving source changed', async () => {
+    const statusBefore = (
+      await execFileAsync('git', ['-C', projectDir, 'status', '--porcelain'], {
+        windowsHide: true,
+      })
+    ).stdout;
+    const result = await callTool(client, 'mutation_check', {
+      module: ':calculator',
+      classUnderTest: 'fixture.calculator.Calculator',
+      tests: 'fixture.calculator.CalculatorTest',
+      cap: 4,
+      timeoutSeconds: 3000,
+    });
+    const statusAfter = (
+      await execFileAsync('git', ['-C', projectDir, 'status', '--porcelain'], {
+        windowsHide: true,
+      })
+    ).stdout;
+
+    expect(result.status).toBe('passed');
+    expect(result.candidateCount).toBeGreaterThan(0);
+    expect(result.chosenCount).toBeGreaterThan(0);
+    expect(statusAfter).toBe(statusBefore);
+  });
+
+  it('distinguishes detecting tests from an unrelated control test', async () => {
+    const control = await callTool(client, 'mutation_check', {
+      module: ':calculator',
+      classUnderTest: 'fixture.calculator.Calculator',
+      tests: 'fixture.calculator.CalculatorControlTest',
+      cap: 4,
+      timeoutSeconds: 3000,
+    });
+    const detecting = await callTool(client, 'mutation_check', {
+      module: ':calculator',
+      classUnderTest: 'fixture.calculator.Calculator',
+      tests: 'fixture.calculator.CalculatorTest',
+      cap: 4,
+      timeoutSeconds: 3000,
+    });
+
+    expect(control).toMatchObject({ status: 'passed', killed: 0 });
+    expect(control.survived).toBeGreaterThan(0);
+    expect(detecting.status).toBe('passed');
+    expect(detecting.killed).toBeGreaterThan(0);
+  });
+
+  it('stops on a broken build and reports no killed mutant', async () => {
+    const buildFile = path.join(projectDir, 'calculator', 'build.gradle.kts');
+    const original = await readFile(buildFile, 'utf8');
+    await writeFile(
+      buildFile,
+      `${original}\n\ntasks.named("test") {\n    doFirst { throw GradleException("deliberate mutation build failure") }\n}\n`,
+    );
+
+    const result = await callTool(client, 'mutation_check', {
+      module: ':calculator',
+      classUnderTest: 'fixture.calculator.Calculator',
+      tests: 'fixture.calculator.CalculatorTest',
+      cap: 2,
+      timeoutSeconds: 3000,
+    });
+    await writeFile(buildFile, original);
+
+    expect(result.status).toBe('build_failed');
+    expect(result.killed).toBe(0);
+  });
+
+  it('restores source when a mutant build also has a broken test', async () => {
+    await writeFiles(projectDir, {
+      'calculator/src/test/kotlin/fixture/calculator/MutationBrokenTest.kt': [
+        'package fixture.calculator',
+        'import org.junit.jupiter.api.Test',
+        'class MutationBrokenTest {',
+        '    @Test fun broken() { missingMutationFunction() }',
+        '}',
+      ].join('\n'),
+    });
+    const statusBefore = (
+      await execFileAsync('git', ['-C', projectDir, 'status', '--porcelain'], {
+        windowsHide: true,
+      })
+    ).stdout;
+    const result = await callTool(client, 'mutation_check', {
+      module: ':calculator',
+      classUnderTest: 'fixture.calculator.Calculator',
+      tests: 'fixture.calculator.*',
+      cap: 2,
+      timeoutSeconds: 3000,
+    });
+    const statusAfter = (
+      await execFileAsync('git', ['-C', projectDir, 'status', '--porcelain'], {
+        windowsHide: true,
+      })
+    ).stdout;
+    await rm(
+      path.join(
+        projectDir,
+        'calculator',
+        'src',
+        'test',
+        'kotlin',
+        'fixture',
+        'calculator',
+        'MutationBrokenTest.kt',
+      ),
+    );
+
+    expect(result.status).toBe('build_failed');
+    expect(statusAfter).toBe(statusBefore);
   });
 
   it('applies Kover itself to a module without it, and reports that tests must pass first', async () => {
@@ -201,8 +400,8 @@ describe('android-test server on the JVM fixture project, with real Gradle', () 
     expect(result).toMatchObject({
       task: ':text:greeter:koverXmlReport',
       status: 'tests_failed',
-      coverage: null,
     });
+    expect(result.coverage).toBeUndefined();
     await expect(
       stat(path.join(projectDir, 'text', 'greeter', 'build.gradle.kts')),
     ).resolves.toBeTruthy();

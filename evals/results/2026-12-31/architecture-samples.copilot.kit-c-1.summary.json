@@ -1,0 +1,162 @@
+{
+    "arm":  "kit",
+    "run":  1,
+    "agent":  "copilot-auto",
+    "kitVersion":  "development build C",
+    "repository":  "architecture-samples",
+    "repositoryCommit":  "ee66e15",
+    "module":  ":app",
+    "kitCommit":  "C",
+    "harnessCoverageBefore":  {
+                                  "linePercent":  18.7,
+                                  "branchPercent":  18.4,
+                                  "coveredLines":  290,
+                                  "missedLines":  1263,
+                                  "coveredBranches":  90,
+                                  "missedBranches":  399
+                              },
+    "harnessCoverageAfter":  {
+                                 "linePercent":  20.9,
+                                 "branchPercent":  20.3,
+                                 "coveredLines":  324,
+                                 "missedLines":  1229,
+                                 "coveredBranches":  101,
+                                 "missedBranches":  396
+                             },
+    "summary":  {
+                    "toolCalls":  7,
+                    "callsByTool":  {
+                                        "test_conventions":  1,
+                                        "find_untested":  1,
+                                        "run_tests":  5
+                                    },
+                    "wallClockSeconds":  297,
+                    "toolSeconds":  149,
+                    "outputChars":  12666,
+                    "testRuns":  [
+                                     {
+                                         "filter":  "com.example.android.architecture.blueprints.todoapp.TodoNavigationActionsTest",
+                                         "status":  "failed",
+                                         "tests":  3,
+                                         "passed":  0,
+                                         "failed":  3
+                                     },
+                                     {
+                                         "filter":  "com.example.android.architecture.blueprints.todoapp.data.source.network.TaskNetworkDataSourceTest",
+                                         "status":  "passed",
+                                         "tests":  2,
+                                         "passed":  2,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  "com.example.android.architecture.blueprints.todoapp.util.SimpleCountingIdlingResourceTest",
+                                         "status":  "passed",
+                                         "tests":  3,
+                                         "passed":  3,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelCreateTest",
+                                         "status":  "passed",
+                                         "tests":  2,
+                                         "passed":  2,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  null,
+                                         "status":  "passed",
+                                         "tests":  53,
+                                         "passed":  53,
+                                         "failed":  0
+                                     }
+                                 ],
+                    "firstRuns":  [
+                                      {
+                                          "filter":  "com.example.android.architecture.blueprints.todoapp.TodoNavigationActionsTest",
+                                          "status":  "failed",
+                                          "tests":  3,
+                                          "passed":  0,
+                                          "failed":  3
+                                      },
+                                      {
+                                          "filter":  "com.example.android.architecture.blueprints.todoapp.data.source.network.TaskNetworkDataSourceTest",
+                                          "status":  "passed",
+                                          "tests":  2,
+                                          "passed":  2,
+                                          "failed":  0
+                                      },
+                                      {
+                                          "filter":  "com.example.android.architecture.blueprints.todoapp.util.SimpleCountingIdlingResourceTest",
+                                          "status":  "passed",
+                                          "tests":  3,
+                                          "passed":  3,
+                                          "failed":  0
+                                      },
+                                      {
+                                          "filter":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelCreateTest",
+                                          "status":  "passed",
+                                          "tests":  2,
+                                          "passed":  2,
+                                          "failed":  0
+                                      },
+                                      {
+                                          "filter":  null,
+                                          "status":  "passed",
+                                          "tests":  53,
+                                          "passed":  53,
+                                          "failed":  0
+                                      }
+                                  ],
+                    "lastRuns":  [
+                                     {
+                                         "filter":  "com.example.android.architecture.blueprints.todoapp.TodoNavigationActionsTest",
+                                         "status":  "failed",
+                                         "tests":  3,
+                                         "passed":  0,
+                                         "failed":  3
+                                     },
+                                     {
+                                         "filter":  "com.example.android.architecture.blueprints.todoapp.data.source.network.TaskNetworkDataSourceTest",
+                                         "status":  "passed",
+                                         "tests":  2,
+                                         "passed":  2,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  "com.example.android.architecture.blueprints.todoapp.util.SimpleCountingIdlingResourceTest",
+                                         "status":  "passed",
+                                         "tests":  3,
+                                         "passed":  3,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelCreateTest",
+                                         "status":  "passed",
+                                         "tests":  2,
+                                         "passed":  2,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  null,
+                                         "status":  "passed",
+                                         "tests":  53,
+                                         "passed":  53,
+                                         "failed":  0
+                                     }
+                                 ],
+                    "coverageBefore":  null,
+                    "coverageAfter":  null,
+                    "secondsFromStart":  304,
+                    "addedTests":  {
+                                       "files":  [
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/addedittask/AddEditTaskViewModelCreateTest.kt",
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/data/source/network/TaskNetworkDataSourceTest.kt",
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/util/SimpleCountingIdlingResourceTest.kt"
+                                                 ],
+                                       "testFunctions":  7,
+                                       "otherChangedFiles":  [
+
+                                                             ]
+                                   }
+                }
+}

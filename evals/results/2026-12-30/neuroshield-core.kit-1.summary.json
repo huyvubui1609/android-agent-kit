@@ -1,0 +1,155 @@
+{
+    "arm":  "kit",
+    "run":  1,
+    "repository":  "neuroshield-core",
+    "repositoryCommit":  "e0ef887",
+    "module":  ":core:security",
+    "kitCommit":  "8113f28",
+    "harnessCoverageBefore":  {
+                                  "linePercent":  52.9,
+                                  "branchPercent":  34.6,
+                                  "coveredLines":  144,
+                                  "missedLines":  128,
+                                  "coveredBranches":  47,
+                                  "missedBranches":  89
+                              },
+    "harnessCoverageAfter":  {
+                                 "linePercent":  72.4,
+                                 "branchPercent":  58.1,
+                                 "coveredLines":  197,
+                                 "missedLines":  75,
+                                 "coveredBranches":  79,
+                                 "missedBranches":  57
+                             },
+    "summary":  {
+                    "toolCalls":  8,
+                    "callsByTool":  {
+                                        "coverage_delta":  2,
+                                        "find_untested":  1,
+                                        "run_tests":  5
+                                    },
+                    "wallClockSeconds":  488,
+                    "toolSeconds":  64,
+                    "testRuns":  [
+                                     {
+                                         "filter":  "dev.antigravity.neuroshield.core.security.internal.CryptoVaultImplTest",
+                                         "status":  "failed",
+                                         "tests":  19,
+                                         "passed":  18,
+                                         "failed":  1
+                                     },
+                                     {
+                                         "filter":  "dev.antigravity.neuroshield.core.security.internal.CryptoVaultImplTest",
+                                         "status":  "passed",
+                                         "tests":  19,
+                                         "passed":  18,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  "dev.antigravity.neuroshield.core.security.internal.SecurityShieldImplTest",
+                                         "status":  "passed",
+                                         "tests":  7,
+                                         "passed":  7,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  "dev.antigravity.neuroshield.core.security.internal.DefaultThreatScannerTest",
+                                         "status":  "passed",
+                                         "tests":  7,
+                                         "passed":  7,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  null,
+                                         "status":  "passed",
+                                         "tests":  48,
+                                         "passed":  47,
+                                         "failed":  0
+                                     }
+                                 ],
+                    "firstRuns":  [
+                                      {
+                                          "filter":  "dev.antigravity.neuroshield.core.security.internal.CryptoVaultImplTest",
+                                          "status":  "failed",
+                                          "tests":  19,
+                                          "passed":  18,
+                                          "failed":  1
+                                      },
+                                      {
+                                          "filter":  "dev.antigravity.neuroshield.core.security.internal.SecurityShieldImplTest",
+                                          "status":  "passed",
+                                          "tests":  7,
+                                          "passed":  7,
+                                          "failed":  0
+                                      },
+                                      {
+                                          "filter":  "dev.antigravity.neuroshield.core.security.internal.DefaultThreatScannerTest",
+                                          "status":  "passed",
+                                          "tests":  7,
+                                          "passed":  7,
+                                          "failed":  0
+                                      },
+                                      {
+                                          "filter":  null,
+                                          "status":  "passed",
+                                          "tests":  48,
+                                          "passed":  47,
+                                          "failed":  0
+                                      }
+                                  ],
+                    "lastRuns":  [
+                                     {
+                                         "filter":  "dev.antigravity.neuroshield.core.security.internal.CryptoVaultImplTest",
+                                         "status":  "passed",
+                                         "tests":  19,
+                                         "passed":  18,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  "dev.antigravity.neuroshield.core.security.internal.SecurityShieldImplTest",
+                                         "status":  "passed",
+                                         "tests":  7,
+                                         "passed":  7,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  "dev.antigravity.neuroshield.core.security.internal.DefaultThreatScannerTest",
+                                         "status":  "passed",
+                                         "tests":  7,
+                                         "passed":  7,
+                                         "failed":  0
+                                     },
+                                     {
+                                         "filter":  null,
+                                         "status":  "passed",
+                                         "tests":  48,
+                                         "passed":  47,
+                                         "failed":  0
+                                     }
+                                 ],
+                    "coverageBefore":  {
+                                           "linePercent":  52.9,
+                                           "branchPercent":  34.6,
+                                           "coveredLines":  144,
+                                           "missedLines":  128
+                                       },
+                    "coverageAfter":  {
+                                          "linePercent":  72.4,
+                                          "branchPercent":  58.1,
+                                          "coveredLines":  197,
+                                          "missedLines":  75
+                                      },
+                    "secondsFromStart":  500,
+                    "addedTests":  {
+                                       "files":  [
+                                                     "core/security/src/test/kotlin/dev/antigravity/neuroshield/core/security/internal/CryptoVaultImplTest.kt",
+                                                     "core/security/src/test/kotlin/dev/antigravity/neuroshield/core/security/internal/DefaultThreatScannerTest.kt",
+                                                     "core/security/src/test/kotlin/dev/antigravity/neuroshield/core/security/internal/SecurityShieldImplTest.kt"
+                                                 ],
+                                       "testFunctions":  33,
+                                       "otherChangedFiles":  [
+
+                                                             ]
+                                   }
+                }
+}

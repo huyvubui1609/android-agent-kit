@@ -2,7 +2,12 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MAX_FAILURES, readTestResults, summarizeReports } from '../src/gradle/test-results.js';
+import {
+  MAX_FAILURES,
+  MAX_PRINTED_EXCEPTIONS,
+  readTestResults,
+  summarizeReports,
+} from '../src/gradle/test-results.js';
 import { createTempDir, removeTempDir, writeFiles } from './helpers/temp-project.js';
 
 const DATA_DIR = fileURLToPath(new URL('./data/', import.meta.url));
@@ -22,6 +27,9 @@ describe('summarizeReports', () => {
       failures: [],
       omittedFailures: 0,
       skippedTests: [],
+      printedExceptions: [],
+      omittedPrintedExceptions: 0,
+      ranClasses: ['fixture.calculator.CalculatorTest'],
     });
   });
 
@@ -40,6 +48,9 @@ describe('summarizeReports', () => {
       ],
       omittedFailures: 0,
       skippedTests: ['fixture.greeter.GreeterTest.greet supports other languages'],
+      printedExceptions: [],
+      omittedPrintedExceptions: 0,
+      ranClasses: ['fixture.greeter.GreeterTest'],
     });
   });
 
@@ -142,6 +153,126 @@ describe('summarizeReports', () => {
       failed: 0,
       skipped: 0,
     });
+  });
+
+  it('reports a stack trace printed by a passing class and prefers test frames', () => {
+    const trace = [
+      'java.lang.IllegalStateException: caught in test',
+      '\tat com.example.Deep1.a(Deep1.kt:1)',
+      '\tat com.example.Deep2.b(Deep2.kt:2)',
+      '\tat com.example.Deep3.c(Deep3.kt:3)',
+      '\tat com.example.Deep4.d(Deep4.kt:4)',
+      '\tat com.example.Deep5.e(Deep5.kt:5)',
+      '\tat com.example.Deep6.f(Deep6.kt:6)',
+      '\tat com.example.FooTest.runs safely(FooTest.kt:19)',
+      '\tat java.base/java.lang.reflect.Method.invoke(Method.java:569)',
+    ].join('\n');
+    const report = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.FooTest">
+  <testcase name="runs safely()" classname="com.example.FooTest"/>
+  <system-err><![CDATA[${trace}]]></system-err>
+</testsuite>`;
+
+    expect(summarizeReports([report]).printedExceptions).toEqual([
+      {
+        className: 'com.example.FooTest',
+        stream: 'system-err',
+        type: 'java.lang.IllegalStateException',
+        message: 'caught in test',
+        stack: [
+          'com.example.Deep1.a(Deep1.kt:1)',
+          'com.example.Deep2.b(Deep2.kt:2)',
+          'com.example.Deep3.c(Deep3.kt:3)',
+          'com.example.Deep4.d(Deep4.kt:4)',
+          'com.example.FooTest.runs safely(FooTest.kt:19)',
+        ],
+        causes: [],
+      },
+    ]);
+  });
+
+  it('parses Exception in thread headers and folds Caused by chains into one finding', () => {
+    const trace = [
+      'Exception in thread "DefaultDispatcher-worker-1" java.lang.RuntimeException: outer',
+      '\tat com.example.Worker.run(Worker.kt:10)',
+      'Caused by: java.io.IOException: disk full',
+      '\tat com.example.Storage.write(Storage.kt:25)',
+      '\t... 3 more',
+    ].join('\n');
+    const report = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.WorkerTest">
+  <testcase name="starts()" classname="com.example.WorkerTest"/>
+  <system-out><![CDATA[${trace}]]></system-out>
+</testsuite>`;
+
+    expect(summarizeReports([report]).printedExceptions).toEqual([
+      {
+        className: 'com.example.WorkerTest',
+        stream: 'system-out',
+        type: 'java.lang.RuntimeException',
+        message: 'outer',
+        stack: ['com.example.Worker.run(Worker.kt:10)', 'com.example.Storage.write(Storage.kt:25)'],
+        causes: ['java.io.IOException: disk full'],
+      },
+    ]);
+  });
+
+  it('ignores output that merely mentions the word Exception without stack frames', () => {
+    const report = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.LogTest">
+  <testcase name="logs()" classname="com.example.LogTest"/>
+  <system-out><![CDATA[Handled IllegalStateException cleanly
+Exception: not a stack trace
+INFO: done]]></system-out>
+</testsuite>`;
+
+    expect(summarizeReports([report]).printedExceptions).toEqual([]);
+  });
+
+  it('deduplicates identical traces and caps printed exceptions', () => {
+    const single = [
+      'java.lang.IllegalStateException: same',
+      '\tat com.example.CapTest.a(CapTest.kt:1)',
+    ].join('\n');
+    const many = Array.from({ length: MAX_PRINTED_EXCEPTIONS + 3 }, (_, index) =>
+      [
+        `java.lang.IllegalStateException: err ${index}`,
+        `\tat com.example.CapTest.t${index}(CapTest.kt:${index + 1})`,
+      ].join('\n'),
+    ).join('\n');
+    const report = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.CapTest">
+  <testcase name="t()" classname="com.example.CapTest"/>
+  <system-out><![CDATA[${single}
+${single}]]></system-out>
+  <system-err><![CDATA[${single}
+${many}]]></system-err>
+</testsuite>`;
+
+    const summary = summarizeReports([report]);
+
+    expect(summary.printedExceptions).toHaveLength(MAX_PRINTED_EXCEPTIONS);
+    expect(summary.omittedPrintedExceptions).toBe(4);
+  });
+
+  it('does not report printed exceptions for a suite that has a failing test', () => {
+    const trace = [
+      'java.lang.AssertionError: boom',
+      '\tat com.example.FailTest.f(FailTest.kt:8)',
+    ].join('\n');
+    const report = `<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.FailTest">
+  <testcase name="f()" classname="com.example.FailTest">
+    <failure message="boom" type="java.lang.AssertionError">${trace}</failure>
+  </testcase>
+  <system-err><![CDATA[${trace}]]></system-err>
+</testsuite>`;
+
+    const summary = summarizeReports([report]);
+
+    expect(summary.totals.failed).toBe(1);
+    expect(summary.printedExceptions).toEqual([]);
+    expect(summary.omittedPrintedExceptions).toBe(0);
   });
 });
 

@@ -1,0 +1,198 @@
+{
+    "arm":  "control",
+    "run":  2,
+    "agent":  "copilot-auto",
+    "repository":  "architecture-samples",
+    "repositoryCommit":  "ee66e15",
+    "module":  ":app",
+    "kitCommit":  null,
+    "harnessCoverageBefore":  {
+                                  "linePercent":  18.7,
+                                  "branchPercent":  18.4,
+                                  "coveredLines":  290,
+                                  "missedLines":  1263,
+                                  "coveredBranches":  90,
+                                  "missedBranches":  399
+                              },
+    "harnessCoverageAfter":  {
+                                 "linePercent":  20.3,
+                                 "branchPercent":  21.2,
+                                 "coveredLines":  315,
+                                 "missedLines":  1238,
+                                 "coveredBranches":  105,
+                                 "missedBranches":  390
+                             },
+    "summary":  {
+                    "gradleCalls":  7,
+                    "callsWithTests":  7,
+                    "callsWithCompileFailure":  0,
+                    "callsWithOtherFailure":  0,
+                    "wallClockSeconds":  178,
+                    "gradleSeconds":  82,
+                    "outputChars":  32194,
+                    "firstRuns":  [
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.util.SimpleCountingIdlingResourceAdditionalTest",
+                                          "tests":  4,
+                                          "failed":  1,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelAdditionalTest",
+                                          "tests":  4,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelAdditionalTest",
+                                          "tests":  4,
+                                          "failed":  4,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelTest",
+                                          "tests":  6,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.data.DefaultTaskRepositoryTest",
+                                          "tests":  16,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsUtilsTest",
+                                          "tests":  4,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelTest",
+                                          "tests":  3,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelTest",
+                                          "tests":  7,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.tasks.TasksViewModelTest",
+                                          "tests":  10,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      }
+                                  ],
+                    "lastRuns":  [
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.util.SimpleCountingIdlingResourceAdditionalTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelAdditionalTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelAdditionalTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelTest",
+                                         "tests":  6,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.data.DefaultTaskRepositoryTest",
+                                         "tests":  16,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsUtilsTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelTest",
+                                         "tests":  3,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelTest",
+                                         "tests":  7,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.tasks.TasksViewModelTest",
+                                         "tests":  10,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     }
+                                 ],
+                    "secondsFromStart":  219,
+                    "addedTests":  {
+                                       "files":  [
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/addedittask/AddEditTaskViewModelAdditionalTest.kt",
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/taskdetail/TaskDetailViewModelAdditionalTest.kt",
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/util/SimpleCountingIdlingResourceAdditionalTest.kt"
+                                                 ],
+                                       "testFunctions":  12,
+                                       "otherChangedFiles":  [
+
+                                                             ]
+                                   },
+                    "firstRunsOfAddedClasses":  [
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.util.SimpleCountingIdlingResourceAdditionalTest",
+                                                        "tests":  4,
+                                                        "failed":  1,
+                                                        "skipped":  0
+                                                    },
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelAdditionalTest",
+                                                        "tests":  4,
+                                                        "failed":  0,
+                                                        "skipped":  0
+                                                    },
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelAdditionalTest",
+                                                        "tests":  4,
+                                                        "failed":  4,
+                                                        "skipped":  0
+                                                    }
+                                                ],
+                    "lastRunsOfAddedClasses":  [
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.util.SimpleCountingIdlingResourceAdditionalTest",
+                                                       "tests":  4,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   },
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelAdditionalTest",
+                                                       "tests":  4,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   },
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelAdditionalTest",
+                                                       "tests":  4,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   }
+                                               ]
+                }
+}

@@ -1,10 +1,13 @@
 import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { copyFixture, removeTempDir } from '../helpers/temp-project.js';
 import { callTool, startServer } from './helpers.js';
+const execFileAsync = promisify(execFile);
 
 /** Finds the Android SDK from the environment, then from the default install locations. */
 async function findAndroidSdk(): Promise<string> {
@@ -36,6 +39,23 @@ describe('android-test server on the Android fixture project, with real Gradle',
 
   beforeAll(async () => {
     projectDir = await copyFixture('android-project');
+    await execFileAsync('git', ['-C', projectDir, 'init'], { windowsHide: true });
+    await execFileAsync('git', ['-C', projectDir, 'add', '.'], { windowsHide: true });
+    await execFileAsync(
+      'git',
+      [
+        '-C',
+        projectDir,
+        '-c',
+        'user.name=Integration',
+        '-c',
+        'user.email=integration@example.invalid',
+        'commit',
+        '-m',
+        'baseline',
+      ],
+      { windowsHide: true },
+    );
     client = await startServer(projectDir, { ANDROID_HOME: await findAndroidSdk() });
   });
 
@@ -94,15 +114,40 @@ describe('android-test server on the Android fixture project, with real Gradle',
       task: ':counter:koverXmlReportDemoDebug',
       status: 'ok',
       koverSource: 'injected',
-      coverage: { lines: { covered: 6, missed: 1, percent: 85.7 } },
+      coverage: { lines: { covered: 7, missed: 1, percent: 87.5 } },
       classes: [
         {
           className: 'fixture.counter.Counter',
           sourceFile: 'counter/src/main/kotlin/fixture/counter/Counter.kt',
-          untestedMethods: ['reset'],
         },
       ],
     });
+  });
+
+  it('runs Android mutants and restores the source exactly', async () => {
+    const statusBefore = (
+      await execFileAsync('git', ['-C', projectDir, 'status', '--porcelain'], {
+        windowsHide: true,
+      })
+    ).stdout;
+    const result = await callTool(client, 'mutation_check', {
+      module: ':counter',
+      variant: 'demoDebug',
+      classUnderTest: 'fixture.counter.Counter',
+      tests: 'fixture.counter.CounterTest',
+      cap: 4,
+      timeoutSeconds: 3000,
+    });
+    const statusAfter = (
+      await execFileAsync('git', ['-C', projectDir, 'status', '--porcelain'], {
+        windowsHide: true,
+      })
+    ).stdout;
+
+    expect(result.status).toBe('passed');
+    expect(result.candidateCount).toBeGreaterThan(0);
+    expect(result.chosenCount).toBeGreaterThan(0);
+    expect(statusAfter).toBe(statusBefore);
   });
 
   it('measures the coverage of one flavor variant', async () => {
@@ -115,10 +160,11 @@ describe('android-test server on the Android fixture project, with real Gradle',
       status: 'ok',
       koverSource: 'injected',
       coverage: {
-        lines: { covered: 6, missed: 1, percent: 85.7 },
-        branches: { covered: 2, missed: 0, percent: 100 },
+        lines: { covered: 7, missed: 1, percent: 87.5 },
+        branches: { covered: 4, missed: 0, percent: 100 },
       },
-      previous: null,
+      // find_untested ran first and seeded the baseline at the same coverage.
+      delta: { linePercent: 0, branchPercent: 0, coveredLines: 0, coveredBranches: 0 },
     });
   });
 });

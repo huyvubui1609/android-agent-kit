@@ -1,0 +1,198 @@
+{
+    "arm":  "control",
+    "run":  1,
+    "agent":  "copilot-auto",
+    "repository":  "architecture-samples",
+    "repositoryCommit":  "ee66e15",
+    "module":  ":app",
+    "kitCommit":  null,
+    "harnessCoverageBefore":  {
+                                  "linePercent":  18.7,
+                                  "branchPercent":  18.4,
+                                  "coveredLines":  290,
+                                  "missedLines":  1263,
+                                  "coveredBranches":  90,
+                                  "missedBranches":  399
+                              },
+    "harnessCoverageAfter":  {
+                                 "linePercent":  18.9,
+                                 "branchPercent":  21.1,
+                                 "coveredLines":  293,
+                                 "missedLines":  1260,
+                                 "coveredBranches":  103,
+                                 "missedBranches":  386
+                             },
+    "summary":  {
+                    "gradleCalls":  4,
+                    "callsWithTests":  4,
+                    "callsWithCompileFailure":  0,
+                    "callsWithOtherFailure":  0,
+                    "wallClockSeconds":  69,
+                    "gradleSeconds":  42,
+                    "outputChars":  18757,
+                    "firstRuns":  [
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.data.TaskTest",
+                                          "tests":  6,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.util.AsyncTest",
+                                          "tests":  4,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.data.LocalTaskTest",
+                                          "tests":  4,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelTest",
+                                          "tests":  6,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.data.DefaultTaskRepositoryTest",
+                                          "tests":  16,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsUtilsTest",
+                                          "tests":  4,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelTest",
+                                          "tests":  3,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelTest",
+                                          "tests":  7,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.tasks.TasksViewModelTest",
+                                          "tests":  10,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      }
+                                  ],
+                    "lastRuns":  [
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.data.TaskTest",
+                                         "tests":  6,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.util.AsyncTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.data.LocalTaskTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelTest",
+                                         "tests":  6,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.data.DefaultTaskRepositoryTest",
+                                         "tests":  16,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsUtilsTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelTest",
+                                         "tests":  3,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelTest",
+                                         "tests":  7,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.tasks.TasksViewModelTest",
+                                         "tests":  10,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     }
+                                 ],
+                    "secondsFromStart":  136,
+                    "addedTests":  {
+                                       "files":  [
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/data/LocalTaskTest.kt",
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/data/TaskTest.kt",
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/util/AsyncTest.kt"
+                                                 ],
+                                       "testFunctions":  14,
+                                       "otherChangedFiles":  [
+
+                                                             ]
+                                   },
+                    "firstRunsOfAddedClasses":  [
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.data.TaskTest",
+                                                        "tests":  6,
+                                                        "failed":  0,
+                                                        "skipped":  0
+                                                    },
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.util.AsyncTest",
+                                                        "tests":  4,
+                                                        "failed":  0,
+                                                        "skipped":  0
+                                                    },
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.data.LocalTaskTest",
+                                                        "tests":  4,
+                                                        "failed":  0,
+                                                        "skipped":  0
+                                                    }
+                                                ],
+                    "lastRunsOfAddedClasses":  [
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.data.TaskTest",
+                                                       "tests":  6,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   },
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.util.AsyncTest",
+                                                       "tests":  4,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   },
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.data.LocalTaskTest",
+                                                       "tests":  4,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   }
+                                               ]
+                }
+}

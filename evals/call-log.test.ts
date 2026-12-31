@@ -152,12 +152,24 @@ describe('summarizeRun', () => {
       callsByTool: {},
       wallClockSeconds: 0,
       toolSeconds: 0,
+      outputChars: 0,
       testRuns: [],
       firstRuns: [],
       lastRuns: [],
       coverageBefore: null,
       coverageAfter: null,
     });
+  });
+
+  it('sums outputChars and treats old records without outputChars as zero', () => {
+    const withChars: CallRecord[] = [
+      { ...call('2026-01-01T10:00:00.000Z', 100, 'find_untested', {}, null), outputChars: 1200 },
+      call('2026-01-01T10:00:01.000Z', 100, 'run_tests', {}, null),
+      { ...call('2026-01-01T10:00:02.000Z', 100, 'run_tests', {}, null), outputChars: 350 },
+    ];
+
+    expect(summarizeRun(withChars).outputChars).toBe(1550);
+    expect(summarizeRun(RUN).outputChars).toBe(0);
   });
 });
 

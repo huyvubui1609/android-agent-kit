@@ -21,4 +21,19 @@ class CalculatorTest {
     fun `divide rejects a zero divisor`() {
         assertThrows(IllegalArgumentException::class.java) { calculator.divide(1, 0) }
     }
+
+    @Test
+    fun `prints a caught exception stack trace`() {
+        try {
+            calculator.divide(1, 0)
+        } catch (e: IllegalArgumentException) {
+            e.printStackTrace()
+            assertEquals("divisor must not be zero", e.message)
+        }
+    }
+
+    @Test
+    fun `calls add without asserting the result`() {
+        calculator.add(1, 2)
+    }
 }

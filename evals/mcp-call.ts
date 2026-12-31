@@ -11,39 +11,19 @@
  * Example:
  *   node evals/mcp-call.ts --project ../app --log run.jsonl run_tests module=:core:data tests=com.example.FooTest
  */
-import { appendFile, mkdir, stat } from 'node:fs/promises';
-import { homedir } from 'node:os';
+import { appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { environmentWithAndroidSdk } from './android-sdk.ts';
 import type { CallRecord } from './call-log.ts';
 
 const SERVER_CLI = fileURLToPath(new URL('../mcp/android-test/dist/cli.js', import.meta.url));
-const NUMERIC_ARGUMENTS = new Set(['timeoutSeconds', 'limit']);
+const NUMERIC_ARGUMENTS = new Set(['timeoutSeconds', 'limit', 'offset', 'cap']);
 const CALL_TIMEOUT_MS = 3_700_000;
-
-async function findAndroidSdk(): Promise<string | undefined> {
-  const candidates = [
-    process.env.ANDROID_HOME,
-    process.env.ANDROID_SDK_ROOT,
-    process.env.LOCALAPPDATA === undefined
-      ? undefined
-      : path.join(process.env.LOCALAPPDATA, 'Android', 'Sdk'),
-    path.join(homedir(), 'Library', 'Android', 'sdk'),
-    path.join(homedir(), 'Android', 'Sdk'),
-  ];
-  for (const candidate of candidates) {
-    if (candidate !== undefined && candidate !== '') {
-      if ((await stat(candidate).catch(() => null))?.isDirectory() ?? false) {
-        return candidate;
-      }
-    }
-  }
-  return undefined;
-}
 
 function parseToolArguments(pairs: readonly string[]): Record<string, string | number> {
   const result: Record<string, string | number> = {};
@@ -74,16 +54,7 @@ const projectDir = path.resolve(values.project);
 const logFile = path.resolve(values.log);
 const toolArguments = parseToolArguments(pairs);
 
-const env: Record<string, string> = {};
-for (const [name, value] of Object.entries(process.env)) {
-  if (value !== undefined) {
-    env[name] = value;
-  }
-}
-const androidSdk = await findAndroidSdk();
-if (androidSdk !== undefined) {
-  env.ANDROID_HOME = androidSdk;
-}
+const env = await environmentWithAndroidSdk();
 
 const client = new Client({ name: 'android-agent-kit-eval', version: '0.0.0' });
 await client.connect(
@@ -101,28 +72,40 @@ try {
     timeout: CALL_TIMEOUT_MS,
   });
   const structured = result.structuredContent as Record<string, unknown> | undefined;
-  console.log(
-    structured === undefined
-      ? JSON.stringify(result.content, null, 2)
-      : JSON.stringify(structured, null, 2),
-  );
+  const text =
+    structured !== undefined
+      ? JSON.stringify(structured)
+      : Array.isArray(result.content)
+        ? result.content
+            .map((item: unknown) =>
+              typeof item === 'object' && item !== null && 'text' in item
+                ? String(item.text)
+                : JSON.stringify(item),
+            )
+            .join('\n')
+        : JSON.stringify(result.content);
+  const output = `${text}\n`;
+  process.stdout.write(output);
   record = {
     startedAt: startedAt.toISOString(),
     durationMs: Date.now() - startedAt.getTime(),
     tool,
     arguments: toolArguments,
     isError: result.isError === true,
+    outputChars: output.length,
     result: structured ?? null,
   };
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
-  console.error(`The call failed: ${message}`);
+  const output = `The call failed: ${message}\n`;
+  process.stderr.write(output);
   record = {
     startedAt: startedAt.toISOString(),
     durationMs: Date.now() - startedAt.getTime(),
     tool,
     arguments: toolArguments,
     isError: true,
+    outputChars: output.length,
     result: null,
   };
   process.exitCode = 1;

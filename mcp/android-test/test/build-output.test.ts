@@ -59,6 +59,29 @@ describe('extractBuildErrors', () => {
     ]);
   });
 
+  it('shortens forward-slash paths in BuildToolsApiCompilationWork Location lines', () => {
+    const winProjectDir = 'C:\\work\\jvm-project';
+    const output = [
+      '* What went wrong:',
+      "Execution failed for task ':calculator:compileTestKotlin' (registered by plugin 'org.jetbrains.kotlin.jvm').",
+      '> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork',
+      '   > Kotlin compiler: UNRESOLVED_REFERENCE',
+      '       Kotlin compiler error',
+      "         Unresolved reference 'missingFunction'.",
+      '         Location: C:/work/jvm-project/calculator/src/test/kotlin/fixture/calculator/BrokenTest.kt:8',
+      '',
+      '* Try:',
+      '> Run with --stacktrace option to get the stack trace.',
+    ].join('\n');
+
+    expect(extractBuildErrors(output, winProjectDir)).toEqual(
+      expect.arrayContaining([
+        "Unresolved reference 'missingFunction'.",
+        'Location: calculator/src/test/kotlin/fixture/calculator/BrokenTest.kt:8',
+      ]),
+    );
+  });
+
   it('returns nothing for output without errors', () => {
     expect(extractBuildErrors('BUILD SUCCESSFUL in 2s\n', projectDir)).toEqual([]);
   });

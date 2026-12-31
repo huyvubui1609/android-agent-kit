@@ -7,6 +7,7 @@ import { createTempDir, removeTempDir, writeFiles } from './helpers/temp-project
 
 const PASSING_REPORT = await readFile(new URL('./data/passing-suite.xml', import.meta.url), 'utf8');
 const FAILING_REPORT = await readFile(new URL('./data/failing-suite.xml', import.meta.url), 'utf8');
+const JVM_COVERAGE = await readFile(new URL('./data/kover-jvm.xml', import.meta.url), 'utf8');
 
 interface Call {
   args: readonly string[];
@@ -76,7 +77,10 @@ describe('runTests', () => {
     const result = await runTests({ projectDir, runGradle }, { module: ':app' });
 
     expect(calls).toEqual([
-      { args: [':app:testDebugUnitTest', '--console=plain'], options: { timeoutMs: 600_000 } },
+      {
+        args: [':app:testDebugUnitTest', '--rerun-tasks', '--console=plain'],
+        options: { timeoutMs: 600_000 },
+      },
     ]);
     expect(result).toEqual({
       task: ':app:testDebugUnitTest',
@@ -84,11 +88,6 @@ describe('runTests', () => {
       detail: '3 of 3 tests passed, 0 skipped.',
       durationSeconds: 1.2,
       totals: { tests: 3, passed: 3, failed: 0, skipped: 0 },
-      failures: [],
-      omittedFailures: 0,
-      skippedTests: [],
-      buildErrors: [],
-      outputTail: '',
     });
   });
 
@@ -104,6 +103,7 @@ describe('runTests', () => {
       ':core:domain:test',
       '--tests',
       'com.example.LoginTest.rejects an empty password',
+      '--rerun-tasks',
       '--console=plain',
     ]);
   });
@@ -117,7 +117,7 @@ describe('runTests', () => {
     );
 
     expect(calls[0]).toMatchObject({
-      args: [':app:testDemoDebugUnitTest', '--console=plain'],
+      args: [':app:testDemoDebugUnitTest', '--rerun-tasks', '--console=plain'],
       options: { timeoutMs: 30_000 },
     });
   });
@@ -137,10 +137,10 @@ describe('runTests', () => {
       status: 'failed',
       detail: '1 of 3 tests failed.',
       totals: { tests: 3, passed: 1, failed: 1, skipped: 1 },
-      buildErrors: [],
-      outputTail: '',
     });
-    expect(result.failures.map((failure) => failure.testName)).toEqual(['greet shouts the name']);
+    expect(result.buildErrors).toBeUndefined();
+    expect(result.outputTail).toBeUndefined();
+    expect(result.failures?.map((failure) => failure.testName)).toEqual(['greet shouts the name']);
     expect(result.skippedTests).toEqual([
       'fixture.greeter.GreeterTest.greet supports other languages',
     ]);
@@ -160,10 +160,10 @@ describe('runTests', () => {
 
     expect(result).toMatchObject({
       status: 'build_failed',
-      totals: null,
-      failures: [],
       buildErrors: ["e: Foo.kt:1:1 Unresolved reference 'x'.", 'Compilation error.'],
     });
+    expect(result.totals).toBeUndefined();
+    expect(result.failures).toBeUndefined();
     expect(result.outputTail).toContain('* What went wrong:');
   });
 
@@ -181,8 +181,8 @@ describe('runTests', () => {
     expect(result).toMatchObject({
       status: 'no_tests',
       detail: 'No test matched the filter "com.nothing.*". Check the package and class name.',
-      totals: null,
     });
+    expect(result.totals).toBeUndefined();
   });
 
   it('reports no_tests when Gradle succeeds without test results', async () => {
@@ -202,7 +202,8 @@ describe('runTests', () => {
       { module: ':app', timeoutSeconds: 20 },
     );
 
-    expect(result).toMatchObject({ status: 'timed_out', totals: null });
+    expect(result).toMatchObject({ status: 'timed_out' });
+    expect(result.totals).toBeUndefined();
     expect(result.detail).toContain('within 20 seconds');
   });
 
@@ -217,6 +218,178 @@ describe('runTests', () => {
 
     expect(result.status).toBe('cancelled');
     expect(calls[0]?.options.signal).toBe(controller.signal);
+  });
+
+  it('reports static testFindings only when a tests filter is passed', async () => {
+    await writeFiles(projectDir, {
+      'app/src/test/kotlin/fixture/calculator/CalculatorTest.kt': [
+        'package fixture.calculator',
+        'import org.junit.jupiter.api.Test',
+        'class CalculatorTest {',
+        '    @Test',
+        '    fun `no check`() {',
+        '        val x = 1 + 1',
+        '    }',
+        '}',
+      ].join('\n'),
+    });
+    const { runGradle } = fakeGradle({}, () =>
+      writeFiles(projectDir, {
+        'app/build/test-results/testDebugUnitTest/TEST-a.xml': PASSING_REPORT,
+      }),
+    );
+
+    const unfiltered = await runTests({ projectDir, runGradle }, { module: ':app' });
+    const filtered = await runTests(
+      { projectDir, runGradle },
+      { module: ':app', tests: 'fixture.calculator.CalculatorTest' },
+    );
+
+    expect(unfiltered.testFindings).toBeUndefined();
+    expect(filtered.testFindings).toEqual([
+      {
+        kind: 'no_assertion',
+        file: 'app/src/test/kotlin/fixture/calculator/CalculatorTest.kt',
+        line: 5,
+        testName: 'no check',
+        message:
+          'Test `no check` contains no assertion or failure call (including same-file helpers).',
+      },
+    ]);
+  });
+
+  it('returns full-module classCoverage for classUnderTest after a passing run, without --tests on Kover', async () => {
+    await writeFiles(projectDir, {
+      'core/domain/src/main/kotlin/fixture/calculator/Calculator.kt': 'class Calculator',
+    });
+    const { runGradle, calls } = fakeGradle({}, async () => {
+      await writeFiles(projectDir, {
+        'core/domain/build/test-results/test/TEST-a.xml': PASSING_REPORT,
+        'core/domain/build/reports/kover/report.xml': JVM_COVERAGE,
+      });
+    });
+
+    const result = await runTests(
+      { projectDir, runGradle, modulesWithoutKover: new Set() },
+      {
+        module: ':core:domain',
+        tests: 'fixture.calculator.CalculatorTest',
+        classUnderTest: 'fixture.calculator.Calculator',
+      },
+    );
+
+    expect(calls.map((c) => c.args)).toEqual([
+      [
+        ':core:domain:test',
+        '--tests',
+        'fixture.calculator.CalculatorTest',
+        '--rerun-tasks',
+        '--console=plain',
+      ],
+      [':core:domain:koverXmlReport', '--console=plain'],
+    ]);
+    expect(result.status).toBe('passed');
+    expect(result.classCoverage).toMatchObject({
+      className: 'fixture.calculator.Calculator',
+      sourceFile: 'core/domain/src/main/kotlin/fixture/calculator/Calculator.kt',
+      lines: { covered: 4, missed: 4 },
+      untestedMethods: ['clamp'],
+    });
+    expect(result.coverage).toBeUndefined();
+  });
+
+  it('does not measure coverage when tests fail even if classUnderTest is passed', async () => {
+    const { runGradle, calls } = fakeGradle(
+      { exitCode: 1, output: '> There were failing tests.' },
+      () =>
+        writeFiles(projectDir, {
+          'core/domain/build/test-results/test/TEST-a.xml': FAILING_REPORT,
+        }),
+    );
+
+    const result = await runTests(
+      { projectDir, runGradle, modulesWithoutKover: new Set() },
+      {
+        module: ':core:domain',
+        tests: 'fixture.greeter.GreeterTest',
+        classUnderTest: 'fixture.greeter.Greeter',
+      },
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(result.status).toBe('failed');
+    expect(result.classCoverage).toBeUndefined();
+    expect(result.coverage).toBeUndefined();
+  });
+
+  it('returns module coverage and delta on a passing whole-module run', async () => {
+    await writeFiles(projectDir, {
+      'core/domain/build/android-test-mcp/coverage-koverXmlReport.json': JSON.stringify({
+        measuredAt: '2026-01-01T00:00:00.000Z',
+        lines: { covered: 2, missed: 6 },
+        branches: { covered: 1, missed: 5 },
+      }),
+    });
+    const { runGradle, calls } = fakeGradle({}, () =>
+      writeFiles(projectDir, {
+        'core/domain/build/test-results/test/TEST-a.xml': PASSING_REPORT,
+        'core/domain/build/reports/kover/report.xml': JVM_COVERAGE,
+      }),
+    );
+
+    const result = await runTests(
+      { projectDir, runGradle, modulesWithoutKover: new Set() },
+      { module: ':core:domain' },
+    );
+
+    expect(calls.map((c) => c.args)).toEqual([
+      [':core:domain:test', '--rerun-tasks', '--console=plain'],
+      [':core:domain:koverXmlReport', '--console=plain'],
+    ]);
+    expect(result.status).toBe('passed');
+    expect(result.coverage).toEqual({
+      lines: { covered: 4, missed: 4, percent: 50 },
+      branches: { covered: 2, missed: 4, percent: 33.3 },
+    });
+    expect(result.delta).toEqual({
+      linePercent: 25,
+      branchPercent: 16.6,
+      coveredLines: 2,
+      coveredBranches: 1,
+    });
+  });
+
+  it('keeps passed status and adds coverageNote when Kover fails after passing tests', async () => {
+    let callCount = 0;
+    const runGradle: GradleRunner = async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        await writeFiles(projectDir, {
+          'core/domain/build/test-results/test/TEST-a.xml': PASSING_REPORT,
+        });
+        return { exitCode: 0, timedOut: false, cancelled: false, output: '', durationMs: 500 };
+      }
+      return {
+        exitCode: 1,
+        timedOut: false,
+        cancelled: false,
+        output: '> There were failing tests.',
+        durationMs: 500,
+      };
+    };
+
+    const result = await runTests(
+      { projectDir, runGradle, modulesWithoutKover: new Set() },
+      {
+        module: ':core:domain',
+        tests: 'fixture.calculator.CalculatorTest',
+        classUnderTest: 'fixture.calculator.Calculator',
+      },
+    );
+
+    expect(result.status).toBe('passed');
+    expect(result.classCoverage).toBeUndefined();
+    expect(result.coverageNote).toContain('Coverage is measured only when every test passes');
   });
 
   it('rejects a module that the project does not have, without starting Gradle', async () => {
@@ -237,6 +410,7 @@ describe('runTests', () => {
     ['a filter that is an option', { module: ':app', tests: '--init-script=evil.gradle' }],
     ['a filter with a newline', { module: ':app', tests: 'com.example.A\n--offline' }],
     ['a filter that is too long', { module: ':app', tests: 'a'.repeat(301) }],
+    ['an invalid classUnderTest', { module: ':app', classUnderTest: 'com.example.A; rm -rf' }],
   ])('rejects %s, without starting Gradle', async (_name, input) => {
     const { runGradle, calls } = fakeGradle({});
 

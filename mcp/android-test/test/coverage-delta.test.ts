@@ -53,17 +53,12 @@ describe('coverageDelta', () => {
     expect(result).toEqual({
       task: ':core:koverXmlReport',
       status: 'ok',
-      detail: "Measured with the project's own Kover plugin.",
       durationSeconds: 1,
       koverSource: 'project',
       coverage: {
         lines: { covered: 4, missed: 4, percent: 50 },
         branches: { covered: 2, missed: 4, percent: 33.3 },
       },
-      previous: null,
-      delta: null,
-      buildErrors: [],
-      outputTail: '',
     });
     expect(JSON.parse(await readFile(path.join(projectDir, baselineFile), 'utf8'))).toEqual({
       measuredAt: '2026-01-02T03:04:05.000Z',
@@ -131,12 +126,10 @@ describe('coverageDelta', () => {
       module: ':core',
     });
 
-    expect(failed).toMatchObject({
-      status: 'tests_failed',
-      coverage: null,
-      previous: null,
-      delta: null,
-    });
+    expect(failed).toMatchObject({ status: 'tests_failed' });
+    expect(failed.coverage).toBeUndefined();
+    expect(failed.previous).toBeUndefined();
+    expect(failed.delta).toBeUndefined();
     expect(after.previous?.measuredAt).toBe('2026-01-02T03:04:05.000Z');
     expect(after.delta?.coveredLines).toBe(2);
   });
@@ -146,6 +139,8 @@ describe('coverageDelta', () => {
 
     const result = await coverageDelta(context(gradleWriting(JVM_REPORT)), { module: ':core' });
 
-    expect(result).toMatchObject({ status: 'ok', previous: null, delta: null });
+    expect(result.status).toBe('ok');
+    expect(result.previous).toBeUndefined();
+    expect(result.delta).toBeUndefined();
   });
 });

@@ -10,9 +10,5 @@ class Calculator {
 
     // Deliberately untested, so that coverage of this module stays below 100%.
     fun clamp(value: Int, min: Int, max: Int): Int =
-        when {
-            value < min -> min
-            value > max -> max
-            else -> value
-        }
+        CalculatorBounds.clamp(value, min, max)
 }

@@ -1,6 +1,6 @@
 {
   "name": "@huyvubui1609/android-test-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server that lets an AI coding agent run and verify Android unit tests.",
   "license": "Apache-2.0",
   "author": "huyvubui1609",

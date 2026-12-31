@@ -1,0 +1,147 @@
+{
+  "arm": "kit",
+  "run": 2,
+  "kitVersion": "development build B",
+  "repository": "architecture-samples",
+  "repositoryCommit": "ee66e15",
+  "module": ":app",
+  "kitCommit": "B",
+  "harnessCoverageBefore": {
+    "linePercent": 18.7,
+    "branchPercent": 18.4,
+    "coveredLines": 290,
+    "missedLines": 1263,
+    "coveredBranches": 90,
+    "missedBranches": 399
+  },
+  "harnessCoverageAfter": {
+    "linePercent": 19.8,
+    "branchPercent": 20.4,
+    "coveredLines": 308,
+    "missedLines": 1245,
+    "coveredBranches": 101,
+    "missedBranches": 394
+  },
+  "summary": {
+    "toolCalls": 10,
+    "callsByTool": {
+      "coverage_delta": 2,
+      "find_untested": 4,
+      "run_tests": 4
+    },
+    "wallClockSeconds": 200,
+    "toolSeconds": 102,
+    "testRuns": [
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 4,
+        "passed": 4,
+        "failed": 0
+      },
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 3,
+        "passed": 3,
+        "failed": 0
+      },
+      {
+        "filter": null,
+        "status": "passed",
+        "tests": 59,
+        "passed": 59,
+        "failed": 0
+      }
+    ],
+    "firstRuns": [
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 4,
+        "passed": 4,
+        "failed": 0
+      },
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 3,
+        "passed": 3,
+        "failed": 0
+      },
+      {
+        "filter": null,
+        "status": "passed",
+        "tests": 59,
+        "passed": 59,
+        "failed": 0
+      }
+    ],
+    "lastRuns": [
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 6,
+        "passed": 6,
+        "failed": 0
+      },
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 4,
+        "passed": 4,
+        "failed": 0
+      },
+      {
+        "filter": "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelAdditionalTest",
+        "status": "passed",
+        "tests": 3,
+        "passed": 3,
+        "failed": 0
+      },
+      {
+        "filter": null,
+        "status": "passed",
+        "tests": 59,
+        "passed": 59,
+        "failed": 0
+      }
+    ],
+    "coverageBefore": {
+      "linePercent": 18.7,
+      "branchPercent": 18.4,
+      "coveredLines": 290,
+      "missedLines": 1263
+    },
+    "coverageAfter": {
+      "linePercent": 19.8,
+      "branchPercent": 20.4,
+      "coveredLines": 308,
+      "missedLines": 1245
+    },
+    "secondsFromStart": 209,
+    "addedTests": {
+      "files": [
+        "app/src/test/java/com/example/android/architecture/blueprints/todoapp/addedittask/AddEditTaskViewModelAdditionalTest.kt",
+        "app/src/test/java/com/example/android/architecture/blueprints/todoapp/statistics/StatisticsViewModelAdditionalTest.kt",
+        "app/src/test/java/com/example/android/architecture/blueprints/todoapp/taskdetail/TaskDetailViewModelAdditionalTest.kt"
+      ],
+      "testFunctions": 13,
+      "otherChangedFiles": []
+    }
+  }
+}

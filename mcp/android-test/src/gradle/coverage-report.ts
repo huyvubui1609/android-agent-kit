@@ -27,6 +27,10 @@ export interface SourceFileCoverage {
   name: string;
   /** Numbers of the lines that have code and no coverage, in ascending order. */
   missedLines: number[];
+  /** Numbers of the lines that ran, but in which a branch was not taken, in ascending order. */
+  partlyCoveredLines: number[];
+  /** Numbers of source lines that ran and had no uncovered branch in this report. */
+  coveredLines?: number[];
 }
 
 export interface CoverageReport {
@@ -93,13 +97,24 @@ export function parseCoverageReport(xml: string): CoverageReport {
   const sourceFiles: SourceFileCoverage[] = [];
   for (const packageNode of children(report, 'package')) {
     for (const fileNode of children(packageNode, 'sourcefile')) {
+      const lines = children(fileNode, 'line').map((line) => ({
+        number: count(attribute(line, 'nr')),
+        missed: count(attribute(line, 'mi')),
+        covered: count(attribute(line, 'ci')),
+        missedBranches: count(attribute(line, 'mb')),
+      }));
+      const numbersOf = (selected: typeof lines): number[] =>
+        selected.map((line) => line.number).sort((left, right) => left - right);
       sourceFiles.push({
         packageName: attribute(packageNode, 'name').replaceAll('/', '.'),
         name: attribute(fileNode, 'name'),
-        missedLines: children(fileNode, 'line')
-          .filter((line) => count(attribute(line, 'ci')) === 0 && count(attribute(line, 'mi')) > 0)
-          .map((line) => count(attribute(line, 'nr')))
-          .sort((left, right) => left - right),
+        missedLines: numbersOf(lines.filter((line) => line.covered === 0 && line.missed > 0)),
+        partlyCoveredLines: numbersOf(
+          lines.filter((line) => line.covered > 0 && line.missedBranches > 0),
+        ),
+        coveredLines: numbersOf(
+          lines.filter((line) => line.covered > 0 && line.missedBranches === 0),
+        ),
       });
     }
     for (const classNode of children(packageNode, 'class')) {

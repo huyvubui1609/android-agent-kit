@@ -11,6 +11,8 @@ export interface CallRecord {
   arguments: Record<string, string | number>;
   /** True when the tool returned an error or the call itself failed. */
   isError: boolean;
+  /** Characters written to stdout and stderr for the agent. Absent in older logs. */
+  outputChars?: number;
   /** The structured result of the tool, or null when it had none. */
   result: Record<string, unknown> | null;
 }
@@ -38,6 +40,8 @@ export interface RunSummary {
   wallClockSeconds: number;
   /** Seconds spent inside tool calls, which is mostly Gradle. */
   toolSeconds: number;
+  /** Total characters written to stdout and stderr across calls (0 for logs without outputChars). */
+  outputChars: number;
   /** Every run_tests call, in order. */
   testRuns: TestRunSummary[];
   /** For each tests filter, its first run. This is the result before any iteration. */
@@ -131,6 +135,7 @@ export function summarizeRun(records: readonly CallRecord[]): RunSummary {
     callsByTool,
     wallClockSeconds: Math.round(wallClockMs / 1000),
     toolSeconds: Math.round(records.reduce((sum, record) => sum + record.durationMs, 0) / 1000),
+    outputChars: records.reduce((sum, record) => sum + (record.outputChars ?? 0), 0),
     testRuns,
     firstRuns: [...firstByFilter.values()],
     lastRuns: [...lastByFilter.values()],

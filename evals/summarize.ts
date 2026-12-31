@@ -2,55 +2,38 @@
  * Turns the call log of one evaluation run into its numbers, as JSON.
  *
  * Usage:
- *   node evals/summarize.ts --log <file.jsonl> [--project <dir>]
+ *   node evals/summarize.ts --log <file.jsonl> [--project <dir>] [--marks <marks.jsonl>]
  *
- * With --project, the summary also counts the test files and `@Test` functions
- * that the run added to that repository, from `git status`.
+ * With --project, the summary also lists the files that the run changed in
+ * that repository, from `git status`, and counts the `@Test` functions in the
+ * test files. With --marks, it also gives the seconds from the moment the
+ * agent started to the end of its last call.
  */
-import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { parseArgs, promisify } from 'node:util';
-import { countTestFunctions, parseLog, summarizeRun } from './call-log.ts';
-
-const run = promisify(execFile);
-
-interface AddedTests {
-  /** New or changed files under a test source set, relative to the repository. */
-  files: string[];
-  testFunctions: number;
-}
-
-/** Lists the test files that differ from the last commit, and counts their test functions. */
-async function findAddedTests(projectDir: string): Promise<AddedTests> {
-  const { stdout } = await run(
-    'git',
-    ['-C', projectDir, 'status', '--porcelain', '--untracked-files=all'],
-    { maxBuffer: 16 * 1024 * 1024 },
-  );
-  const files = stdout
-    .split('\n')
-    .map((line) => line.slice(3).trim().replaceAll('"', ''))
-    .filter((file) => /\/src\/test[^/]*\/.*\.(?:kt|java)$/.test(`/${file}`))
-    .sort();
-
-  let testFunctions = 0;
-  for (const file of files) {
-    testFunctions += countTestFunctions(await readFile(path.join(projectDir, file), 'utf8'));
-  }
-  return { files, testFunctions };
-}
+import { parseArgs } from 'node:util';
+import { parseLog, summarizeRun } from './call-log.ts';
+import { findAddedTests, secondsFromStart } from './run-files.ts';
 
 const { values } = parseArgs({
-  options: { log: { type: 'string' }, project: { type: 'string' } },
+  options: { log: { type: 'string' }, project: { type: 'string' }, marks: { type: 'string' } },
 });
 if (values.log === undefined) {
-  console.error('Usage: node evals/summarize.ts --log <file.jsonl> [--project <dir>]');
+  console.error(
+    'Usage: node evals/summarize.ts --log <file.jsonl> [--project <dir>] [--marks <marks.jsonl>]',
+  );
   process.exit(2);
 }
 
-const summary = summarizeRun(parseLog(await readFile(values.log, 'utf8')));
+const records = parseLog(await readFile(values.log, 'utf8'));
+const marks = values.marks === undefined ? null : await readFile(values.marks, 'utf8');
 const addedTests =
   values.project === undefined ? null : await findAddedTests(path.resolve(values.project));
-console.log(JSON.stringify({ ...summary, addedTests }, null, 2));
+console.log(
+  JSON.stringify(
+    { ...summarizeRun(records), secondsFromStart: secondsFromStart(marks, records), addedTests },
+    null,
+    2,
+  ),
+);

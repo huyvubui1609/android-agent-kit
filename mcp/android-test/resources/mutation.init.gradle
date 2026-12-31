@@ -1,0 +1,44 @@
+gradle.projectsEvaluated {
+    def modulePath = gradle.rootProject.findProperty('androidTestMcp.mutationModule')
+    def taskName = gradle.rootProject.findProperty('androidTestMcp.mutationTask')
+    def copyPath = gradle.rootProject.findProperty('androidTestMcp.mutationCopy')
+    def originalPath = gradle.rootProject.findProperty('androidTestMcp.mutationOriginal')
+    if (modulePath != null && taskName != null && copyPath != null && originalPath != null) {
+        def moduleProject = gradle.rootProject.findProject(modulePath.toString())
+        if (moduleProject != null) {
+            def compileTask = moduleProject.tasks.findByName(taskName.toString())
+            if (compileTask != null) {
+                def originalFile = moduleProject.file(originalPath.toString())
+                def sourceTree = moduleProject.fileTree(moduleProject.file('src')) {
+                    include '**/*.kt'
+                    include '**/*.java'
+                    exclude '**/test/**'
+                    exclude '**/androidTest/**'
+                    exclude '**/unitTest/**'
+                }
+                def generatedRoot = moduleProject.file('build/generated')
+                def generatedTree = generatedRoot.exists()
+                    ? moduleProject.fileTree(generatedRoot) {
+                        include '**/*.kt'
+                        include '**/*.java'
+                    }
+                    : moduleProject.files()
+                def originalCanonical = originalFile.canonicalFile
+                def productionFiles = sourceTree.files.findAll {
+                    it.canonicalFile != originalCanonical
+                }
+                def generatedFiles = generatedTree.files.findAll {
+                    it.canonicalFile != originalCanonical
+                }
+                def substitutedSource = moduleProject.files(productionFiles)
+                    .plus(moduleProject.files(generatedFiles))
+                    .plus(moduleProject.files(copyPath.toString()))
+                if (compileTask.hasProperty('sources')) {
+                    compileTask.sources.setFrom(substitutedSource)
+                } else {
+                    compileTask.setSource(substitutedSource)
+                }
+            }
+        }
+    }
+}

@@ -31,15 +31,15 @@ export interface CoverageDelta {
 export interface CoverageDeltaResult {
   task: string;
   status: CoverageStatus;
-  detail: string;
+  detail?: string;
   durationSeconds: number;
-  koverSource: KoverSource | null;
-  coverage: CoverageSummary | null;
-  /** The measurement of the previous successful call for the same task, or null on the first call. */
-  previous: (CoverageSummary & { measuredAt: string }) | null;
-  delta: CoverageDelta | null;
-  buildErrors: string[];
-  outputTail: string;
+  koverSource?: KoverSource;
+  coverage?: CoverageSummary;
+  /** The measurement of the previous successful call for the same task, omitted on the first call. */
+  previous?: CoverageSummary & { measuredAt: string };
+  delta?: CoverageDelta;
+  buildErrors?: string[];
+  outputTail?: string;
 }
 
 interface Baseline {
@@ -64,6 +64,16 @@ function isCounter(value: unknown): value is Counter {
   );
 }
 
+export function baselineFilePath(projectDir: string, moduleDir: string, task: string): string {
+  return path.join(
+    projectDir,
+    moduleDir,
+    'build',
+    'android-test-mcp',
+    `coverage-${task.slice(task.lastIndexOf(':') + 1)}.json`,
+  );
+}
+
 async function readBaseline(file: string): Promise<Baseline | null> {
   try {
     const parsed: unknown = JSON.parse(await readFile(file, 'utf8'));
@@ -83,6 +93,57 @@ function difference(current: number | null, previous: number | null): number | n
   return current === null || previous === null ? null : Math.round((current - previous) * 10) / 10;
 }
 
+export function computeDelta(coverage: CoverageSummary, previous: CoverageSummary): CoverageDelta {
+  return {
+    linePercent: difference(coverage.lines.percent, previous.lines.percent),
+    branchPercent: difference(coverage.branches.percent, previous.branches.percent),
+    coveredLines: coverage.lines.covered - previous.lines.covered,
+    coveredBranches: coverage.branches.covered - previous.branches.covered,
+  };
+}
+
+/**
+ * Compares `lines` and `branches` against the stored baseline and updates it.
+ * When `onlyIfMissing` is true, an existing baseline is left untouched so a
+ * later whole-module run or `coverage_delta` compares against the first one.
+ */
+export async function recordCoverageBaseline(
+  projectDir: string,
+  moduleDir: string,
+  task: string,
+  lines: Counter,
+  branches: Counter,
+  options: { onlyIfMissing?: boolean; now?: () => Date } = {},
+): Promise<{
+  coverage: CoverageSummary;
+  previous: (CoverageSummary & { measuredAt: string }) | null;
+  delta: CoverageDelta | null;
+}> {
+  const file = baselineFilePath(projectDir, moduleDir, task);
+  const baseline = await readBaseline(file);
+  const coverage = summarize(lines, branches);
+  const previous = baseline === null ? null : summarize(baseline.lines, baseline.branches);
+
+  if (baseline === null || options.onlyIfMissing !== true) {
+    const next: Baseline = {
+      measuredAt: (options.now ?? (() => new Date()))().toISOString(),
+      lines,
+      branches,
+    };
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, `${JSON.stringify(next, null, 2)}\n`);
+  }
+
+  return {
+    coverage,
+    previous:
+      previous === null || baseline === null
+        ? null
+        : { ...previous, measuredAt: baseline.measuredAt },
+    delta: previous === null ? null : computeDelta(coverage, previous),
+  };
+}
+
 /**
  * Measures the line and branch coverage of one module, and the change since
  * the previous successful call for the same task.
@@ -100,45 +161,46 @@ export async function coverageDelta(
   now: () => Date = () => new Date(),
 ): Promise<CoverageDeltaResult> {
   const outcome = await runKoverReport(context, input);
-  const { report, moduleDir, ...shared } = outcome;
+  const {
+    report,
+    moduleDir,
+    task,
+    status,
+    detail,
+    durationSeconds,
+    koverSource,
+    buildErrors,
+    outputTail,
+  } = outcome;
   if (report === null) {
-    return { ...shared, coverage: null, previous: null, delta: null };
+    return {
+      task,
+      status,
+      detail,
+      durationSeconds,
+      ...(koverSource === null ? {} : { koverSource }),
+      ...(buildErrors.length === 0 ? {} : { buildErrors }),
+      ...(outputTail === '' ? {} : { outputTail }),
+    };
   }
 
-  const baselineFile = path.join(
+  const { coverage, previous, delta } = await recordCoverageBaseline(
     context.projectDir,
     moduleDir,
-    'build',
-    'android-test-mcp',
-    `coverage-${outcome.task.slice(outcome.task.lastIndexOf(':') + 1)}.json`,
+    task,
+    report.lines,
+    report.branches,
+    { now },
   );
-  const baseline = await readBaseline(baselineFile);
-  const coverage = summarize(report.lines, report.branches);
-  const previous = baseline === null ? null : summarize(baseline.lines, baseline.branches);
-
-  const next: Baseline = {
-    measuredAt: now().toISOString(),
-    lines: report.lines,
-    branches: report.branches,
-  };
-  await mkdir(path.dirname(baselineFile), { recursive: true });
-  await writeFile(baselineFile, `${JSON.stringify(next, null, 2)}\n`);
 
   return {
-    ...shared,
+    task,
+    status,
+    ...(koverSource === 'injected' ? { detail } : {}),
+    durationSeconds,
+    ...(koverSource === null ? {} : { koverSource }),
     coverage,
-    previous:
-      previous === null || baseline === null
-        ? null
-        : { ...previous, measuredAt: baseline.measuredAt },
-    delta:
-      previous === null
-        ? null
-        : {
-            linePercent: difference(coverage.lines.percent, previous.lines.percent),
-            branchPercent: difference(coverage.branches.percent, previous.branches.percent),
-            coveredLines: coverage.lines.covered - previous.lines.covered,
-            coveredBranches: coverage.branches.covered - previous.branches.covered,
-          },
+    ...(previous === null ? {} : { previous }),
+    ...(delta === null ? {} : { delta }),
   };
 }

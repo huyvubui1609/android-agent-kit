@@ -6,12 +6,15 @@ Codex, GitHub Copilot, Gemini CLI, and others.
 
 ## Status
 
-Version 0.1.0 of the MCP server is on npm as
+The MCP server is published on npm as
 [`@huyvubui1609/android-test-mcp`](https://www.npmjs.com/package/@huyvubui1609/android-test-mcp).
+Version 0.2.0 adds `check_tests` and `mutation_check`, class coverage in `run_tests`, and better
+class ranking in `find_untested`.
 
-In an [evaluation](docs/eval.md) on three Android repositories, including Now in Android, an agent
-with this kit wrote 68 unit tests, of which 67 passed on their first run. The document gives the
-method, the numbers per repository, and the limits of the result.
+In [evaluations](docs/eval.md) on Android repositories, the first two comparisons found no kit
+advantage. After later changes, runs with the kit covered more lines than controls with one of two
+agents, but every measured kit run took longer. The document gives the method, the numbers, and the
+limits of the results.
 
 ## Tools
 

@@ -38,6 +38,7 @@ export function tailOf(output: string, count: number): string {
  */
 export function extractBuildErrors(output: string, projectDir: string): string[] {
   const projectUrl = `${pathToFileURL(projectDir).href}/`;
+  const projectPosix = `${projectDir.replaceAll('\\', '/')}/`;
   const errors: string[] = [];
   let inWhatWentWrong = false;
 
@@ -54,6 +55,11 @@ export function extractBuildErrors(output: string, projectDir: string): string[]
     }
   }
   return [...new Set(errors)]
-    .map((line) => line.replaceAll(projectUrl, '').replaceAll(`${projectDir}${path.sep}`, ''))
+    .map((line) =>
+      line
+        .replaceAll(projectUrl, '')
+        .replaceAll(projectPosix, '')
+        .replaceAll(`${projectDir}${path.sep}`, ''),
+    )
     .slice(0, MAX_ERROR_LINES);
 }

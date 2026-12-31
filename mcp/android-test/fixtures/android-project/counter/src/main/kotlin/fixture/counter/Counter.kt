@@ -5,7 +5,7 @@ class Counter(private val limit: Int) {
         private set
 
     fun increment(): Boolean {
-        if (value >= limit) {
+        if (CounterRules.atLimit(value, limit)) {
             return false
         }
         value += 1

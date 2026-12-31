@@ -24,9 +24,38 @@ describe('parseCoverageReport', () => {
         },
       ],
       sourceFiles: [
-        { packageName: 'fixture.calculator', name: 'Calculator.kt', missedLines: [13, 14, 15, 16] },
+        {
+          packageName: 'fixture.calculator',
+          name: 'Calculator.kt',
+          missedLines: [13, 14, 15, 16],
+          partlyCoveredLines: [],
+          coveredLines: [3, 4, 7, 8],
+        },
       ],
     });
+  });
+
+  it('separates lines without coverage from lines in which a branch was not taken', () => {
+    const report = parseCoverageReport(`<report name="r">
+      <package name="p">
+        <sourcefile name="Foo.kt">
+          <line nr="9" mi="0" ci="4" mb="1" cb="1"/>
+          <line nr="3" mi="0" ci="2" mb="0" cb="2"/>
+          <line nr="5" mi="3" ci="0" mb="2" cb="0"/>
+          <line nr="4" mi="0" ci="6" mb="2" cb="0"/>
+        </sourcefile>
+      </package>
+    </report>`);
+
+    expect(report.sourceFiles).toEqual([
+      {
+        packageName: 'p',
+        name: 'Foo.kt',
+        missedLines: [5],
+        partlyCoveredLines: [4, 9],
+        coveredLines: [3],
+      },
+    ]);
   });
 
   it('reads classes from several packages and keeps the $ of a nested class', () => {

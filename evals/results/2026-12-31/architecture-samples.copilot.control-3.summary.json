@@ -1,0 +1,198 @@
+{
+    "arm":  "control",
+    "run":  3,
+    "agent":  "copilot-auto",
+    "repository":  "architecture-samples",
+    "repositoryCommit":  "ee66e15",
+    "module":  ":app",
+    "kitCommit":  null,
+    "harnessCoverageBefore":  {
+                                  "linePercent":  18.7,
+                                  "branchPercent":  18.4,
+                                  "coveredLines":  290,
+                                  "missedLines":  1263,
+                                  "coveredBranches":  90,
+                                  "missedBranches":  399
+                              },
+    "harnessCoverageAfter":  {
+                                 "linePercent":  19.8,
+                                 "branchPercent":  20.2,
+                                 "coveredLines":  308,
+                                 "missedLines":  1245,
+                                 "coveredBranches":  100,
+                                 "missedBranches":  395
+                             },
+    "summary":  {
+                    "gradleCalls":  7,
+                    "callsWithTests":  7,
+                    "callsWithCompileFailure":  0,
+                    "callsWithOtherFailure":  0,
+                    "wallClockSeconds":  190,
+                    "gradleSeconds":  124,
+                    "outputChars":  31507,
+                    "firstRuns":  [
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelCoverageTest",
+                                          "tests":  4,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelCoverageTest",
+                                          "tests":  4,
+                                          "failed":  1,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelCoverageTest",
+                                          "tests":  3,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelTest",
+                                          "tests":  6,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.data.DefaultTaskRepositoryTest",
+                                          "tests":  16,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsUtilsTest",
+                                          "tests":  4,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelTest",
+                                          "tests":  3,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelTest",
+                                          "tests":  7,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      },
+                                      {
+                                          "name":  "com.example.android.architecture.blueprints.todoapp.tasks.TasksViewModelTest",
+                                          "tests":  10,
+                                          "failed":  0,
+                                          "skipped":  0
+                                      }
+                                  ],
+                    "lastRuns":  [
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelCoverageTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelCoverageTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelCoverageTest",
+                                         "tests":  3,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelTest",
+                                         "tests":  6,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.data.DefaultTaskRepositoryTest",
+                                         "tests":  16,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsUtilsTest",
+                                         "tests":  4,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelTest",
+                                         "tests":  3,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelTest",
+                                         "tests":  7,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     },
+                                     {
+                                         "name":  "com.example.android.architecture.blueprints.todoapp.tasks.TasksViewModelTest",
+                                         "tests":  10,
+                                         "failed":  0,
+                                         "skipped":  0
+                                     }
+                                 ],
+                    "secondsFromStart":  254,
+                    "addedTests":  {
+                                       "files":  [
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/addedittask/AddEditTaskViewModelCoverageTest.kt",
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/statistics/StatisticsViewModelCoverageTest.kt",
+                                                     "app/src/test/java/com/example/android/architecture/blueprints/todoapp/taskdetail/TaskDetailViewModelCoverageTest.kt"
+                                                 ],
+                                       "testFunctions":  11,
+                                       "otherChangedFiles":  [
+
+                                                             ]
+                                   },
+                    "firstRunsOfAddedClasses":  [
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelCoverageTest",
+                                                        "tests":  4,
+                                                        "failed":  0,
+                                                        "skipped":  0
+                                                    },
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelCoverageTest",
+                                                        "tests":  4,
+                                                        "failed":  1,
+                                                        "skipped":  0
+                                                    },
+                                                    {
+                                                        "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelCoverageTest",
+                                                        "tests":  3,
+                                                        "failed":  0,
+                                                        "skipped":  0
+                                                    }
+                                                ],
+                    "lastRunsOfAddedClasses":  [
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.addedittask.AddEditTaskViewModelCoverageTest",
+                                                       "tests":  4,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   },
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.taskdetail.TaskDetailViewModelCoverageTest",
+                                                       "tests":  4,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   },
+                                                   {
+                                                       "name":  "com.example.android.architecture.blueprints.todoapp.statistics.StatisticsViewModelCoverageTest",
+                                                       "tests":  3,
+                                                       "failed":  0,
+                                                       "skipped":  0
+                                                   }
+                                               ]
+                }
+}
