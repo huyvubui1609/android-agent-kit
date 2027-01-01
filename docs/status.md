@@ -2,9 +2,8 @@
 
 ## Where the kit stands
 
-- Version 0.1.0 is published on npm as `@huyvubui1609/android-test-mcp` and tagged
-  `android-test-mcp-v0.1.0`.
-- Version 0.2.0 holds all the work since then.
+- Version 0.2.0 is published on npm as `@huyvubui1609/android-test-mcp` and tagged
+  `android-test-mcp-v0.2.0`. Version 0.1.0 remains available on npm under its tag.
 - `npm run check` and the real-Gradle integration suite (30 of 30) passed on the 0.2.0 tree, and
   `npm audit --omit=dev` found no vulnerabilities.
 
